@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- `smart-qa` and `smart-fix`: fewer QA/fix rounds. Every QA finding now carries `Root cause`, all locations
+  (`Where:`), concrete `Fix steps`, `Tests` and `Scope`, after a mandatory sweep for the same flaw in the same
+  function, handler family and sink. A recheck only blocks on a regression or a leaked fix; other new items go to
+  `Found:`. After two `## Remediation` rounds `smart-fix` stops and asks the user instead of a third round.
+  New `smart-qa/scripts/check-qa.py` checks every finding has all fields; test: `evals/test-check-qa.py`.
+
 ## 0.8.0 (2026-11-25)
 
 - New skill `smart-guide` (`SMARTPLAN-FEAT-001`, part 3 of 3): a read-only router that writes nothing. Script
