@@ -173,12 +173,20 @@ schema, or a new dependency: run the full QA instead and say why. Write the roun
 (`FIXED-VERIFIED` or `OPEN` per finding). A recheck can only keep or lower trust: if anything unexpected
 shows up, stop the recheck and run the full QA.
 
+In a recheck, a finding that is new (not in an earlier round) blocks the verdict only when it is a regression
+caused by a fix, or the same flaw as a FIXED finding in a place the fix did not close (a leaked fix). Anything
+else is a `Found:` line under the report's "Found, not fixed" heading, never a new `OPEN` finding, so the loop
+ends. Stop after the second `smart-fix` round on one report (count `## Remediation` sections): if findings
+are still `OPEN`, do not offer another fix; tell the user and ask: fix by hand / `/smart-plan` / accept.
+
 ## Step 4 — Test (bugs)
 
 For each Accept criterion and each changed behaviour, try to make it fail. Cover, as far as
 the change makes them relevant:
 
-- **Accept**: does the criterion hold, run for real, not read off the code?
+- **Accept**: does the criterion hold, run for real, not read off the code? Check each criterion on its own
+  words (an order, a count, a value) and keep the observed value in the check line (`QA: <ID> pass — saw
+  "a -> b -> c"`), never a summary that says "matches". A criterion with several parts is one check per part.
 - **Spec**: when Step 1 found a Spec, each `AC-n` gets the same treatment as an Accept criterion: probe it
   for real. Do not probe twice what a task's `Accept:` already cites: note the covering task and reuse that
   result. An `AC-n` that no task cites is still probed. Record each as `MET`, `NOT MET`, or `NOT TESTED` (with
@@ -202,6 +210,15 @@ the change makes them relevant:
 - **Data**: migrations apply and roll back on a test copy; existing rows still read correctly.
 - **UI** (only if the change has one and the project can run it): the golden path and one
   failure path, in the real app, reporting what was seen.
+
+**Completeness sweep.** A finding is written once, whole. Before you log a finding, `grep` the same flaw on
+the finding's own function, its handler family (sibling routes, commands, jobs), and its sink or caller chain,
+and put every instance in that finding's `Where:` (one finding, many locations; never one finding per line of
+the same flaw). Run the finding's attack class or failure mode with one variant (another encoding, route,
+user's object, input order) so the report does not need a second round for the obvious neighbour. A `Fix steps:`
+entry is concrete enough that `smart-fix` needs no further search: file, line, change, and the pattern to use.
+A finding without `Root cause`, every location, `Fix steps`, and `Tests` is not finished: do not save it.
+After saving the report, run `python3 -I scripts/check-qa.py <report>` (`scripts/` sits next to this `SKILL.md`); fix every line it prints, then save again.
 
 Prefer the project's own test runner. Where no test exists for a risk, write a small throwaway
 script in the temporary directory, run it, and keep its output as evidence. Log one line per
@@ -288,8 +305,13 @@ Scope: <n files, n accept criteria> · Checks: <n run / n passed / n failed / n 
 
 ## Findings
 ### <ID> · <CRITICAL|HIGH|MEDIUM|LOW> · <bug|security|regression>
-Where: file:line · Reproduction: <exact steps or command> · Expected / Actual:
-Evidence: <output, no secrets> · Suggested fix: <1–2 lines> · Status: OPEN | CONFIRMED | NOT REPRODUCIBLE
+Where: every location `file:line` (the flaw's whole family, see Step 4 "Completeness sweep") · Root cause: <1–2 lines: why it happens, where the data or logic starts>
+Reproduction: <exact steps or command> · Expected / Actual:
+Evidence: <output, no secrets>
+Fix steps: <numbered, one per location: file:line, what to change, the safe API or pattern to use>
+Tests: <the regression test to add: file, name, input that must fail before the fix, one legitimate input that must pass>
+Scope: <files the fix touches, n of 3; `needs /smart-plan` when more than 3 files, a contract, a schema, or a dependency>
+Status: OPEN | CONFIRMED | NOT REPRODUCIBLE
 
 ## Spec check (only when a Spec was found)
 | AC | Covered by task | Evidence | Result |

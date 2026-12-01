@@ -83,6 +83,10 @@ If the argument is `--help` or `-h`, reply with ONLY the usage block above, verb
    unless the list is empty or more than 8 findings are selected (then ask which to take).
 4. Refuse to start on `main`, `master`, or a protected branch with uncommitted changes that are
    not yours: say so and ask the user to switch.
+5. Count the `## Remediation` sections already in the report. Two or more, and a selected finding is still
+   `OPEN`: do not start a third round; tell the user and ask: fix by hand / `/smart-plan` / accept. A finding
+   from `smart-qa` carries `Root cause`, every location in `Where:`, `Fix steps`, `Tests` and `Scope`: use them as the starting plan, and
+   still confirm each in Step 2. A finding without them is incomplete: say so in one line, then derive them.
 
 ## Step 1b — Pre-flight (before the first edit)
 
@@ -140,6 +144,8 @@ by the cheapest local means, and keep both in the evidence. Assert the bound in 
 can (for example the query count); otherwise the two numbers are the proof. A fix with no number is not
 proven.
 
+**QA locations.** Every location in the finding's `Where:` is in scope of that finding; fix them all in the one change,
+each with the test named in `Tests:`. The 3-file limit still applies to the total: more than that is `DEFERRED`.
 **Siblings.** Sibling files count towards the 3-file limit of the Hard rules: a fix plus its siblings that
 would pass 3 files is `DEFERRED` to `/smart-plan`, not widened. After the fix, `grep` the same flaw on the finding's own function, its handler family and its
 sink. Siblings found there are fixed with the same change and listed under that finding (`also fixed:
