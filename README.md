@@ -39,17 +39,35 @@ an existing `docs/plans/` or `plans/` folder is used instead if the project has 
 
 Every plan carries its ticket (`Ticket: ABC-123`, taken from `--ticket=`, your message, the Spec the plan
 follows, or the git branch name) and its tasks are numbered with it (`ABC-123-T1`, `ABC-123-T2`, ...).
-`/smart-implement ABC-123` finds the plan by ticket. When no ticket is found, `smart-plan` suggests one
-shaped `<APP>-<TYPE>-<NNN>` (for example `SMARTPLAN-FEAT-003`; TYPE is `FEAT`, `FIX`, `REFACTOR`,
-`CHORE`, `DOCS`, `PERF`, `TEST` or `ADR`) and asks once; the script `ticket-tools.py suggest` computes the
-app name from your manifest and the next number from the tickets already on disk, and nothing is applied
-without your yes. When a plan follows a Spec, `check-plan.py --spec` proves that every task cites an
+`/smart-implement ABC-123` finds the plan by ticket, matching the whole code. When a plan follows a Spec, `check-plan.py --spec` proves that every task cites an
 `AC-n` the Spec defines and that every `AC-n` is covered by a task.
 
 The plan file is the only work file: its `## Tasks` checklist is what gets executed,
 and its `## Execution log` is where `smart-implement` records what happened. Commit
 `.agents/` with the work it describes. An analysis is not executed directly; ask for a
 plan that `Follows:` it.
+
+## Tickets
+
+When no ticket is found, `smart-plan`, `smart-spec` and `smart-adr` suggest one and ask once. Nothing is applied
+without your yes.
+
+| Work | Suggested form | Example |
+|---|---|---|
+| clearly one feature area | `APP-TYPE-MODULE-NNN`, with the general form as the alternative | `SMARTPLAN-FEAT-PAY-001` |
+| no single area | `APP-TYPE-NNN` | `SMARTPLAN-FEAT-003` |
+
+`TYPE` is `FEAT`, `FIX`, `REFACTOR`, `CHORE`, `DOCS`, `PERF`, `TEST` or `ADR`. A module code your tickets already
+use for that area is reused. Numbers run separately for each app, type and module, starting at 001. The script
+`ticket-tools.py` computes them (`suggest`, `modules`).
+
+A code you give is accepted whatever its shape (`JIRA_12`, `HOTFIX`) and is not questioned. Because it becomes
+part of a file name, unsafe characters are tidied and you are told in one line: `PAY #12` is saved as `PAY-12`,
+`../x` as `x`. Letters (ASCII), digits, `-`, `_` and single dots are kept. Only a code with nothing usable, such
+as `###`, is asked again.
+
+From a git branch name, only these shapes are read: `APP-TYPE-NNN`, `APP-TYPE-MODULE-NNN` and `ABC-123` with
+optional number tails. Pass any other code yourself with `--ticket=`.
 
 ## smart-plan
 
@@ -118,8 +136,9 @@ hand. Optional: install it with `--skill smart-spec`.
 One job: record one architectural decision, and only when it deserves a record. The decision must pass
 three tests, each backed by one line of evidence: costly to undo, not obvious from the code, and a genuine
 trade-off. If a test fails the skill says which one and writes nothing; you may override once, and the
-override is written in the file. An ADR gets its own id, a suggested `<APP>-ADR-<NNN>` (`Related:` holds the
-feature ticket when there is one). `check-adr.py` proves the headings, the status, the ticket, the three
+override is written in the file. An ADR gets its own id, suggested as `<APP>-ADR-<NNN>` or
+`<APP>-ADR-<MODULE>-<NNN>` for one area, or the code you give (`Related:` holds the feature ticket when there is
+one). `check-adr.py` proves the headings, the status, the ticket, the three
 reasons and that every `Supersedes:` path exists. Statuses move `PROPOSED → ACCEPTED → SUPERSEDED`
 through `ticket-tools.py set-status`, never by hand, and an accepted ADR is never rewritten: a change of
 mind is a new ADR that supersedes it. Optional: install it with `--skill smart-adr`.
@@ -170,7 +189,8 @@ One job: tell you what comes next, because a skill's menu is lost after a `/clea
 nothing. The script `guide-state.py` reads the plans, specs, ADRs and QA reports of the project and applies a
 fixed rule table, so the same files always give the same answer: a draft Spec is reviewed; a draft or approved
 plan goes to `/smart-implement`; a done plan with no QA line goes to `/smart-qa`; open findings go to
-`/smart-fix` (with `--all` when only MEDIUM or LOW remain); fixed but unverified findings go to
+`/smart-fix` (with `--all` when only MEDIUM or LOW remain) until the plan has used its 2 fix rounds, after
+which no further fix is recommended; fixed but unverified findings go to
 `/smart-qa --recheck`; a deferred finding goes to `/smart-plan`; clean QA goes to the next part, or to `/smart-retro`; a proposed ADR is reviewed. A part
 whose predecessor is unfinished, or still needs a fix or a recheck, is not recommended. Its second subcommand,
 `skills`, lists the installed skills with the first sentence of each description, so a new skill appears
@@ -247,6 +267,11 @@ Flow: Locate → Scope → Baseline → Test → Security → Regression → Liv
   the finding's own reproduction plus a nearby edge, the project's checks, and the callers of the touched
   files. No new exploration and no reviewer subagent. It can write `FIXED-VERIFIED`; if the nearby edge still
   fails, the finding stays `OPEN`.
+- **Re-testing after a fix.** A new CRITICAL or HIGH finding always counts. A new MEDIUM or LOW item counts
+  only when a fix caused it, a fix missed it elsewhere, or it fails an `Accept` or Spec criterion. The rest is
+  listed under the report's `## Found, not fixed` heading.
+- **Two fix rounds per plan.** `fix-rounds.py` counts them from the plan's Execution log, across all reports.
+  At the limit with a finding still open, no fix is offered: fix by hand, plan the work, or accept.
 - **Verdict**: PASS / PASS WITH FOLLOW-UPS / FAIL, saved to `.agents/qa/`. Nothing is committed
   or pushed.
 - **Tracked in the plan.** Every finding gets an ID (`QA-1`, `QA-2`, ...) and one line in the plan's
@@ -283,6 +308,9 @@ Flow: Locate → Pre-flight → Confirm → Fix → Prove → Review → Record 
   security and performance.
 - **Independent review** by a subagent when a CRITICAL or HIGH finding was handled or more than 2 files
   changed; one fix round, never a silent fallback.
+- **Stops after 2 rounds.** A round is one run that fixed something, counted per plan, not per report. With a
+  finding still open after two, no file is changed: you choose to fix by hand, plan the work, or accept it, and
+  may save a handoff with `smart-retro`. Each log line carries its round, `FIX: QA-3 FIXED (round 1)`.
 - **Never grades its own work.** It records the outcome in the same QA report; only a new
   `/smart-qa` run can turn the verdict. Nothing is committed or pushed.
 
@@ -388,7 +416,7 @@ npx skills add drnhsproject/smart-package --skill smart-plan --skill smart-imple
 ```
 
 `smart-interview`, `smart-spec`, `smart-adr`, `smart-retro`, `smart-research` and `smart-guide` are optional: add `--skill smart-interview`, `--skill smart-spec`, `--skill smart-adr`, `--skill smart-retro`, `--skill smart-research` or `--skill smart-guide` to the command, or copy the folder the same way. `smart-spec` and `smart-adr` each carry their own copy of `ticket-tools.py`, identical to the one in `smart-plan`.
-Four skills carry a helper script (`smart-plan/scripts/check-plan.py`, `smart-implement/scripts/scope-trace.py`, `smart-fix/scripts/scope-trace.py` (an identical copy, so `smart-fix` works installed alone), `smart-interview/scripts/interview.py`); they need Python 3 (and `git` for the scope trace), and each skill falls back to doing the same by hand without it. When copying by hand, copy the whole folder, not only `SKILL.md`.
+Some skills carry helper scripts (for example `smart-plan/scripts/check-plan.py`, `smart-implement/scripts/scope-trace.py`, `smart-fix/scripts/scope-trace.py` (an identical copy, so `smart-fix` works installed alone), `smart-fix/scripts/fix-rounds.py` with an identical copy in `smart-qa`, `smart-qa/scripts/check-qa.py`, `smart-interview/scripts/interview.py`); they need Python 3 (and `git` for the scope trace), and each skill falls back to doing the same by hand without it. When copying by hand, copy the whole folder, not only `SKILL.md`.
 
 Checked on 2026-11-16, with all four skills in the repository: `--list` found `smart-plan`,
 `smart-implement`, `smart-qa` and `smart-fix`, and `--skill <name> ... -a claude-code -y` into an empty

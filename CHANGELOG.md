@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Tickets (`SMARTPLAN-FEAT-002`, part 2 of 3): `smart-plan`, `smart-spec` and `smart-adr` suggest a module ticket
+  such as `SMARTPLAN-FEAT-PAY-001` when the work clearly belongs to one area, numbered per module. A code you give is
+  accepted in any shape and only tidied for file names; the old format refusals are gone. `ticket-tools.py` (four
+  identical copies) gains `suggest --module`, `modules`, `tidy` and `from-branch`.
+- Fix: a module ticket in a branch name was read only in part (`pay-001`), and `smart-implement`, `smart-qa` and
+  `smart-fix` now match the whole ticket code, so `JIRA_12` never takes `JIRA_123`.
+
+- `smart-fix`, `smart-qa`, `smart-guide` (`SMARTPLAN-FEAT-002`, part 1 of 3): the limit of 2 fix rounds is counted
+  per plan from the `FIX:` log lines, now tagged `(round <k>)`, so a new report no longer restarts it. New
+  `fix-rounds.py` (identical copies in `smart-fix` and `smart-qa`); `guide-state.py` applies the same rule and stops
+  recommending a fix. At the limit the menus offer fix by hand, plan, accept, or a `smart-retro` handoff.
+- `smart-qa`: in every run after a fix round a new CRITICAL or HIGH finding counts; other new MEDIUM or LOW items go
+  to the new `## Found, not fixed` heading unless a fix caused or missed them, or a criterion fails. Before, a
+  `--recheck` could file a new serious flaw there.
+- Fix: `check-qa.py` rejected a field whose value was on the following lines and a findings section saying "None.".
+  It now reads each value up to the next field and ignores labels inside fenced blocks. Tests:
+  `evals/test-check-qa.py`, `evals/test-fix-rounds.py`, `evals/test-guide-state.py`.
+- `smart-qa` report format: an empty `## Findings` section holds only `None.` or `No findings.`; a note such as a
+  re-tested ID goes in `## Summary`, and `check-qa.py` rejects it beside the sentence.
+- `smart-guide`: at the limit, only a follow-up plan no older than the open finding hides the stuck plan. `FIX:`
+  log lines with seconds, a time zone or bold are counted too.
+
 ## 0.9.0 (2026-12-01)
 
 - `smart-interview`: Step 6 now ends with a numbered next step (Spec, ADR, plan, stop) and advises small plan
