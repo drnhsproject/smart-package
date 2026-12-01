@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `smart-interview`: Step 6 now ends with a numbered next step (Spec, ADR, plan, stop) and advises small plan
+  parts with detailed tasks over one big plan.
 - `smart-qa` and `smart-fix`: fewer QA/fix rounds. Every QA finding now carries `Root cause`, all locations
   (`Where:`), concrete `Fix steps`, `Tests` and `Scope`, after a mandatory sweep for the same flaw in the same
   function, handler family and sink. A recheck only blocks on a regression or a leaked fix; other new items go to
