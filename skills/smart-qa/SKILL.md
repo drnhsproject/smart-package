@@ -184,7 +184,9 @@ are still `OPEN`, do not offer another fix; tell the user and ask: fix by hand /
 For each Accept criterion and each changed behaviour, try to make it fail. Cover, as far as
 the change makes them relevant:
 
-- **Accept**: does the criterion hold, run for real, not read off the code?
+- **Accept**: does the criterion hold, run for real, not read off the code? Check each criterion on its own
+  words (an order, a count, a value) and keep the observed value in the check line (`QA: <ID> pass — saw
+  "a -> b -> c"`), never a summary that says "matches". A criterion with several parts is one check per part.
 - **Spec**: when Step 1 found a Spec, each `AC-n` gets the same treatment as an Accept criterion: probe it
   for real. Do not probe twice what a task's `Accept:` already cites: note the covering task and reuse that
   result. An `AC-n` that no task cites is still probed. Record each as `MET`, `NOT MET`, or `NOT TESTED` (with
