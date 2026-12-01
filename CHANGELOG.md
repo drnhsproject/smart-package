@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.0 (2026-12-01)
+
 - `smart-interview`: Step 6 now ends with a numbered next step (Spec, ADR, plan, stop) and advises small plan
   parts with detailed tasks over one big plan.
 - `smart-qa` and `smart-fix`: fewer QA/fix rounds. Every QA finding now carries `Root cause`, all locations
