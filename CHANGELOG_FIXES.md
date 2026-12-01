@@ -12,7 +12,7 @@
 | Verifikasi | `grep` menemukan larangannya; 9 file tes OK. **PENDING verifikasi** pemindaian ulang Snyk; perilaku tidak diuji lewat uji agen. |
 | Pelajaran | Instruksi yang menunjuk berkas rahasia harus sekaligus melarang membacanya. |
 | Log Keyword | W007, `.env.test`, smart-qa, Snyk |
-| Deploy | ✅ DIRILIS v1.0.1 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
+| Deploy | ✅ LIVE v1.0.1 (2026-12-01): dirilis di GitHub dan terpasang di komputer owner, sama dengan tag. |
 
 ### Fix #9 — Tautan skill baru bisa menjalankan teks tak tepercaya dan membuat interview macet
 
