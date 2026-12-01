@@ -389,6 +389,172 @@ def test_round2_fixes():
         check("QA-6 an id named in brackets before the dash is not an assignment", n == [f"NEXT: /smart-qa .agents/plans/2026/11/25/p1.md --recheck"], out)
 
 
+def test_round_limit():
+    def fix(stamp, qa, state="FIXED", marker=None):
+        mark = f" (round {marker})" if marker else ""
+        return f"2026-11-25 {stamp} FIX: {qa} {state}{mark} — a.py · [[{QA_REPORT}]]"
+
+    def opened(stamp, qa, sev="HIGH"):
+        return f"2026-11-25 {stamp} {qa} {sev} OPEN — x · a.py:1 · [[{QA_REPORT}]]"
+
+    two_rounds = [QA_LINE, opened("10:00", "QA-1"), fix("11:00", "QA-1", marker=1), opened("12:00", "QA-1"),
+                  fix("13:00", "QA-1", marker=2)]
+    stuck = two_rounds + [opened("14:00", "QA-1")]
+    path = ".agents/plans/2026/11/25/p1.md"
+    limit = "limit of 2 fix rounds"
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck)
+        rc, out, n = guide(d)
+        check("AC-4 open at the limit goes to planning, not to a fix",
+              n == [f"NEXT: /smart-plan --ticket=APP-FEAT-001 (Follows: {path})"] and "/smart-fix" not in out, out)
+        check("AC-4 the reason names the limit and the choices",
+              limit in out and all(w in out for w in ("by hand", "plan the work", "accept")), out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=two_rounds + [opened("14:00", "QA-2")])
+        rc, out, n = guide(d)
+        check("an unverified fix at the limit is rechecked first, with the limit named",
+              n == [f"NEXT: /smart-qa {path} --recheck"] and limit in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck)
+        follow = plan(d, "p2", "DRAFT", ticket="APP-FEAT-002", follows=path)
+        rc, out, n = guide(d)
+        check("a follow-up plan replaces the limit item", n == [f"NEXT: /smart-implement {follow}"], out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck, part="1 of 2", series="s")
+        plan(d, "p2", "DRAFT", part="2 of 2", series="s", follows=path)
+        rc, out, n = guide(d)
+        check("the next part waits while its predecessor is stuck at the limit",
+              n == [f"NEXT: /smart-plan --ticket=APP-FEAT-001 (Follows: {path})"] and "p2.md" not in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=[QA_LINE, opened("10:00", "QA-1"), fix("11:00", "QA-1", marker=1), opened("12:00", "QA-1")])
+        rc, out, n = guide(d)
+        check("one round keeps recommending a fix", n == [f"NEXT: /smart-fix {QA_REPORT}"], out)
+    def follower(d, status, stamp=None, **kw):
+        log = [f"{stamp} approved"] if stamp else []
+        return plan(d, "f1", status, ticket="APP-FEAT-002", follows=path, log=log + ([f"{stamp} QA: PASS · 0 findings"] if status == "DONE" else []), **kw)
+
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck)
+        follower(d, "DONE", "2026-11-25 11:30")
+        rc, out, n = guide(d)
+        check("R-2 an older finished follower does not hide a stuck plan",
+              f"(Follows: {path})" in out and limit in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck, part="1 of 2", series="s")
+        plan(d, "p2", "DRAFT", part="2 of 2", series="s", follows=path)
+        follow = follower(d, "DRAFT")
+        rc, out, n = guide(d)
+        check("R-2 the next part waits while the follow-up is unfinished",
+              n == [f"NEXT: /smart-implement {follow}"] and "p2.md" not in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck, part="1 of 2", series="s")
+        second = plan(d, "p2", "DRAFT", part="2 of 2", series="s", follows=path)
+        follower(d, "DONE", "2026-11-26 09:00")
+        rc, out, n = guide(d)
+        check("R-2 a later finished follow-up releases the next part",
+              f"NEXT: /smart-implement {second}" in out and limit not in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        p = plan(d, "p1", "DONE", log=[QA_LINE, opened("10:00", "QA-1"), fix("11:00", "QA-1", marker=1)])
+        with open(Path(d) / p, "a") as h:
+            h.write("\n## Execution log — resumed\n" + opened("12:00", "QA-1") + "\n" + fix("13:00", "QA-1", marker=2)
+                    + "\n" + opened("14:00", "QA-1") + "\n")
+        rc, out, n = guide(d)
+        check("R-8 the guide reads every execution log section", limit in out and "/smart-fix" not in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=[QA_LINE, " " * 40000 + "x"])
+        try:
+            subprocess.run([sys.executable, "-I", str(SCRIPT), "state", "--root", d], capture_output=True, timeout=5)
+        except subprocess.TimeoutExpired:
+            check("R-12 a long blank line does not stall the guide", False)
+    def draft_follower(d, status, created, log=()):
+        f = plan(d, "f1", status, ticket="APP-FEAT-002", follows=path, log=log)
+        q_ = Path(d) / f
+        q_.write_text(q_.read_text().replace("demo + 2026-11-25", f"demo + {created}"))
+        return f
+
+    for label, status, created, log in (
+            ("an older draft with an earlier log line", "DRAFT", "2026-11-25", ["2026-11-25 11:30 approved"]),
+            ("an older work in progress", "IN PROGRESS", "2026-11-25", ["2026-11-25 11:30 approved"]),
+            ("an older draft with an empty log", "DRAFT", "2026-11-24", [])):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=stuck)
+            f = draft_follower(d, status, created, log)
+            rc, out, n = guide(d)
+            check(f"QA-1 {label} does not hide a stuck plan",
+                  f"(Follows: {path})" in out and limit in out and f in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck)
+        f = draft_follower(d, "DRAFT", "2026-11-25")
+        rc, out, n = guide(d)
+        check("QA-1 a follow-up made the same day replaces the item and names the limit",
+              n == [f"NEXT: /smart-implement {f}"] and limit in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=[QA_LINE, opened("10:00", "QA-1")])
+        f = draft_follower(d, "DRAFT", "2026-11-25")
+        rc, out, n = guide(d)
+        check("QA-1 below the limit a follower says nothing about a limit", limit not in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck, part="1 of 2", series="s")
+        follower(d, "DONE", "2026-11-26 09:00")
+        rc, out, n = guide(d)
+        check("QA-1 a covered part still asks for part 2",
+              "NEXT: /smart-plan --ticket=APP-FEAT-001\n" in out and "part 2 of 2 has no plan file yet" in out
+              and f"(Follows: {path})" not in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck, part="1 of 2", series="s")
+        follower(d, "DONE", "2026-11-26 09:00")
+        p1 = Path(d) / path
+        p1.write_text(p1.read_text().replace(" · Series: s", ""))
+        plan(d, "other", "DRAFT", ticket="OTHER-9", part="2 of 5", series="x")
+        other = Path(d) / ".agents/plans/2026/11/25/other.md"
+        other.write_text(other.read_text().replace(" · Series: x", ""))
+        rc, out, n = guide(d)
+        check("QA-6 a plan without Series has no next part by chance", "part 2 of 2 has no plan file yet" in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=stuck, part="1 of 2", series="s")
+        second = plan(d, "p2", "DRAFT", part="2 of 2", series="s", follows=path)
+        for name in (path, second):
+            q_ = Path(d) / name
+            q_.write_text(q_.read_text().replace(" · Series: s", ""))
+        rc, out, n = guide(d)
+        check("QA-6 without Series, the part that follows is still the next part and still waits",
+              n == [f"NEXT: /smart-plan --ticket=APP-FEAT-001 (Follows: {path})"] and second not in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        p = plan(d, "p1", "DRAFT")
+        f = Path(d) / p
+        f.write_text(f.read_text().replace("Run reference: demo + 2026-11-25", "Run reference: " * 8000))
+        try:
+            subprocess.run([sys.executable, "-I", str(SCRIPT), "state", "--root", d], capture_output=True, timeout=5)
+        except subprocess.TimeoutExpired:
+            check("QA-7 a repeated header key does not stall", False)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=[QA_LINE, opened("10:00", "QA-1"), "2026-11-25 11:00:05 FIX: QA-1 FIXED (round 1) — a"])
+        rc, out, n = guide(d)
+        check("QA-2 a state line with seconds is read", n == ["NEXT: /smart-qa .agents/plans/2026/11/25/p1.md --recheck"], out)
+    rounds_script = SCRIPT.parents[2] / "smart-fix" / "scripts" / "fix-rounds.py"
+    shapes = {
+        "marked": [fix("11:00", "QA-1", marker=1), fix("13:00", "QA-1", marker=2)],
+        "one unmarked stamp": [fix("11:00", "QA-1"), fix("11:00", "QA-2")],
+        "two unmarked stamps": [fix("11:00", "QA-1"), fix("13:00", "QA-2")],
+        "disputed does not count": [fix("11:00", "QA-1", marker=1), fix("13:00", "QA-2", "DISPUTED", marker=2)],
+        "old line then marked": [fix("11:00", "QA-1"), fix("13:00", "QA-2", marker=2)],
+        "seconds, bold and time zone": ["2026-11-25 11:00:05 **FIX:** QA-1 FIXED (round 1) — a",
+                                        "2026-11-25T13:00+07:00 FIX: QA-1 FIXED (round 2) — a"],
+        "repeated marker, other report": [fix("11:00", "QA-1", marker=1),
+                                          fix("13:00", "QA-2", marker=1).replace(QA_REPORT, "other.md")],
+    }
+    for name, lines in shapes.items():
+        with tempfile.TemporaryDirectory() as d:
+            p = plan(d, "p1", "DONE", log=[QA_LINE] + lines + [opened("15:00", "QA-9")]
+                     + [f"2026-11-25 15:00 QA-{i} FIXED-VERIFIED — ok" for i in (1, 2)])
+            rc, out, n = guide(d)
+            counted = subprocess.run([sys.executable, "-I", str(rounds_script), str(Path(d) / p)],
+                                     capture_output=True, text=True).stdout
+            check(f"guide and fix-rounds agree: {name}",
+                  ("limit: reached" in counted) == (limit in out) and ("/smart-fix" in out) == ("limit: open" in counted),
+                  counted + out)
+
+
 def main():
     test_state_rows()
     test_ordering_and_blocking()
@@ -398,6 +564,7 @@ def main():
     test_skills()
     test_qa_report_fixes()
     test_round2_fixes()
+    test_round_limit()
     if FAILS:
         print("\n".join(FAILS))
         return 1
