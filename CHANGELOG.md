@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.0.1 (2026-12-01)
+
+- Security: `smart-qa` now uses a project's test setup only through the project's own commands. It never opens or
+  prints a credential file such as `.env.test`, nor copies its values or a seeded password (skills.sh audit
+  finding W007; not yet re-scanned).
+
 ## 1.0.0 (2026-12-01)
 
 - Skill links (`SMARTPLAN-FEAT-002`, part 3 of 3): `smart-qa` offers `smart-retro` after the last `PASS` or `PASS WITH FOLLOW-UPS`;

@@ -316,7 +316,7 @@ Flow: Locate → Pre-flight → Confirm → Fix → Prove → Review → Record 
 
 ## Status and known limits
 
-Version 1.0.0. Tested on 2026-11-19 on one real
+Version 1.0.1. Tested on 2026-11-19 on one real
 feature (a Next.js and Prisma web project: a new public page and a content section with their own CMS,
 split into 3 parts and 19 tasks, each part planned, implemented, reviewed, QA'd and repaired; implement, QA and fix ran on the
 earlier installed copies there) and on a small scratch project that exercised that day's plan,
