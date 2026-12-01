@@ -72,21 +72,50 @@ If the argument is `--help` or `-h`, reply with ONLY the usage block above, verb
 
 ## Step 1 — Locate
 
-1. Use the path given. A ticket number: search `.agents/qa/` (else `docs/qa/`, `qa/`),
-   recursively, for that ticket. Otherwise use the report from earlier in this conversation,
+1. Use the path given. A ticket code of any shape (`ABC-123`, `JIRA_12`, `HOTFIX`): never put the typed text into a
+   command; tidy it by keeping ASCII letters, digits, `-`, `_` and dots, turning each run of anything else into `-`,
+   turning repeated dots into one, and dropping leading and trailing `-` and `.`. Say in one line when the result
+   differs from what was typed. In `.agents/qa/` (else `docs/qa/`, `qa/`), recursively, keep only the reports whose
+   title ticket (`# QA: <ticket> ...`) or plan header `Ticket:`, tidied the same way, equals the code, whole and
+   ignoring case. A given code that matches no report, or has nothing usable left: say so and ask; never take another
+   report. With no argument, use the report from earlier in this conversation,
    else the most recent one. A review report under `.agents/reviews/` is accepted too.
 2. More than one candidate: ask which, listing path, ticket and date. None: say so and suggest
-   `/smart-qa`.
+   `/smart-qa`; offer `/smart-guide` too when smart-guide is installed (listed as available, or
+   `../smart-guide/SKILL.md` exists). The same applies to a given code that
+   matched nothing. Offer, never start.
 3. Read the whole report. Select findings with status `OPEN` or `CONFIRMED` (a review report's `Resolution: OPEN` counts; severity per
    the flags). `NOT REPRODUCIBLE`, `FIXED`, and `DISPUTED` ones are left alone. Print one line per
    selected finding: `ID · severity · where · title`, then continue; do not wait for a reply
    unless the list is empty or more than 8 findings are selected (then ask which to take).
 4. Refuse to start on `main`, `master`, or a protected branch with uncommitted changes that are
    not yours: say so and ask the user to switch.
-5. Count the `## Remediation` sections already in the report. Two or more, and a selected finding is still
-   `OPEN`: do not start a third round; tell the user and ask: fix by hand / `/smart-plan` / accept. A finding
-   from `smart-qa` carries `Root cause`, every location in `Where:`, `Fix steps`, `Tests` and `Scope`: use them as the starting plan, and
+5. **Round limit (before any edit).** Count the fix rounds of the whole plan, not of this report: run
+   `python3 -I scripts/fix-rounds.py <plan>` on the plan named in the report's `Plan:` line (`scripts/` sits next
+   to this `SKILL.md`). A report with no `Plan:` line, or whose plan is gone: pass the report itself. A round is
+   one `smart-fix` run with at least one `FIXED` finding; without Python 3, count those runs by hand. It prints
+   `rounds:`, `next:` (the number for this run) and `limit:`. `limit: reached` and a finding is **still open**: do
+   not start a third round, change no file, and end with **Limit stop** below. Still open means either a selected
+   finding is `OPEN` or `CONFIRMED` in the report (`Resolution: OPEN` in a review report), or the latest plan log
+   line of any finding says `OPEN`.
+6. A finding from `smart-qa` carries `Root cause`, every location in `Where:`, `Fix steps`, `Tests` and `Scope`: use them as the starting plan, and
    still confirm each in Step 2. A finding without them is incomplete: say so in one line, then derive them.
+
+### Limit stop
+
+Say that the limit of 2 fix rounds is reached, list the `OPEN` findings (ID, severity, where), and ask the user to
+choose. Then stop and wait:
+
+```
+Next step:
+1. Fix by hand — the report keeps each finding's `Fix steps:`
+2. Plan the work — `/smart-plan` with `Follows:` the plan
+3. Accept the open findings — nothing is changed
+4. Save a handoff note — `/smart-retro` (only when smart-retro is installed)
+```
+
+A skill is installed when it is listed as available, or `../<skill>/SKILL.md` exists next to this skill's folder.
+Show an option for another skill only then. Nothing runs before the user answers, and no reply here starts a fix.
 
 ## Step 1b — Pre-flight (before the first edit)
 
@@ -172,7 +201,9 @@ two findings need contradicting fixes.
    before your first edit of it (never `git checkout`, which wipes the user's earlier edits), record `DEFERRED` with the failing output, and go on. A failure that is also in
    the Step 1b baseline is `pre-existing`: report it, do not fix it.
 
-Log each finding as `FIX: <ID> <FIXED|DISPUTED|DEFERRED> <files> — <what the checks printed>`.
+Note each finding for the report's Run log (Step 5), never in the plan:
+`result · <ID> <FIXED|DISPUTED|DEFERRED> <files> — <what the checks printed>`. The only `FIX:` lines are those
+Step 5 appends to the plan: the round counter reads them.
 
 **After the last finding**, in this order, each with its log line:
 1. **Scope trace.** Write a temporary findings list in the temp directory, one line per FIXED finding,
@@ -241,7 +272,7 @@ Append a section to the **same report** (do not write a second file) and update 
 finding's `Status:` line (a review report uses `Resolution:`) to `FIXED`, `DISPUTED`, or `DEFERRED`:
 
 ```markdown
-## Remediation — <YYYY-MM-DD HH:MM> · round <n>
+## Remediation — <YYYY-MM-DD HH:MM> · round <k>
 | ID | Result | Files | Regression test | Evidence |
 |---|---|---|---|---|
 | QA-3 | FIXED | src/api/upload.ts | tests/upload.test.ts "rejects path traversal" | red → green; suite 212/212; also fixed: src/api/avatar.ts:41 |
@@ -267,14 +298,17 @@ Then append to the plan named in the report's `Plan:` line (strip the `[[ ]]`), 
 `## Execution log`, one line per handled finding, append only, nothing else in the plan changed:
 
 ```
-YYYY-MM-DD HH:MM FIX: QA-3 FIXED — <files> · regression test <path> · not verified until /smart-qa · [[<report path>]]
+YYYY-MM-DD HH:MM FIX: QA-3 FIXED (round <k>) — <files> · regression test <path> · not verified until /smart-qa · [[<report path>]]
 ```
+
+`<k>` is the `next:` number of Step 1, the same on every line of this run, also on `DISPUTED` and `DEFERRED` lines.
+Keep the marker before the dash: the round counter reads it there. Review-round edits (Step 4b) belong to this round.
 
 Use `DISPUTED` or `DEFERRED` as the result when that is what happened. `FIXED` here means "fixed
 by me, not yet re-tested": only a later `smart-qa` line (`FIXED-VERIFIED`) closes a finding. If
 the report has no `Plan:` line or the plan is gone, skip this and say so.
 
-Rounds count up: a later `/smart-fix` on the same report adds round 2 below round 1.
+Rounds count up per plan: a later `/smart-fix` takes the next number, also when it works on a newer report.
 Before the first write under `.agents/`, in a git repository, give the same one-time
 `NOTICE keep-local` as `smart-qa` (Step 8) when `.agents/` is neither tracked nor ignored.
 Never edit `.gitignore` or any other git configuration.
@@ -304,6 +338,10 @@ Option 1 is the light recheck when every finding you handled was MEDIUM or LOW a
 files with no contract, schema or dependency change; otherwise write the full `/smart-qa <plan name or path>`
 (no `--recheck`) and say in one line why the full pass is needed.
 
+Before the menu, run the round counter of Step 1 again. When it says `limit: reached` and a finding is still
+open (Step 1, item 5), show no fix option: use the **Limit stop** menu of Step 1, with "Verify now" first when
+this run left a finding `FIXED`. At the limit with nothing open, drop only option 2.
+
 Show only the options that apply. A reply that is a number or a command is the user's own order:
 run that skill with the Skill tool, and let it show its own next step; an agent without a Skill
 tool prints the command instead. Anything else starts nothing.
@@ -311,6 +349,7 @@ tool prints the command instead. Anything else starts nothing.
 ## Never
 
 - Fix something that has no finding, or widen a fix beyond its finding and its siblings on the same path.
+- Start or offer a third fix round while a finding is still open (Step 1, item 5).
 - Skip the probe, the self-check, or the review because the fix "looks small": a skipped step is logged
   with its reason, never silent.
 - Mark your own work as passing, or edit a finding's severity to make it go away.

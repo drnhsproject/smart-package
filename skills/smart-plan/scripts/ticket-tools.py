@@ -1,15 +1,26 @@
 #!/usr/bin/env python3
 """Ticket helpers shared by smart-plan, smart-spec and smart-adr. Standard library only.
 
-  ticket-tools.py suggest TYPE --root DIR
-      Print the next ticket for this project: <APP>-<TYPE>-<NNN>.
+  ticket-tools.py suggest TYPE [--module CODE] --root DIR
+      Print the next ticket for this project: <APP>-<TYPE>-<NNN>, or <APP>-<TYPE>-<CODE>-<NNN> for one
+      feature area. CODE is letters and digits and starts with a letter. Each form counts its own numbers.
       APP is the manifest name (package.json, pyproject.toml, composer.json, go.mod),
       else the folder name, uppercased, letters and digits only. NNN is the highest number
       already used for that APP-TYPE in the `Ticket:` lines of the plans, specs and ADR
       folders, plus one, three digits.
+  ticket-tools.py modules --root DIR
+      List the module codes this app's tickets use: code and the title of its highest-numbered document
+      (tab separated).
+  ticket-tools.py tidy < CODE
+      Read a code the user gave from standard input and print it made safe for file names and commands: letters,
+      digits, `-`, `_` and single dots are kept; each run of anything else becomes `-`; leading and trailing `-`
+      and `.` go. `none` stays `none`. Exit 1, printing nothing, when nothing usable remains.
+  ticket-tools.py from-branch < NAME
+      Read a git branch name from standard input and print the ticket in it, uppercased, or nothing.
   ticket-tools.py find TICKET --root DIR
-      List every plan, spec and ADR that carries that ticket: kind, status, path (tab separated).
-      The ticket `none` matches nothing, so the command prints nothing for it.
+      List every plan, spec and ADR that carries that ticket: kind, status, path (tab separated). The given code and
+      each header value are tidied before they are compared, ignoring case, so an older header such as `#123` is found.
+      `none`, or a code with nothing usable, matches nothing, so the command prints nothing for it.
   ticket-tools.py set-status PATH STATUS [--superseded-by PATH]
       Change only the `Status:` header line of a plan, spec or ADR. Refuses a move the
       lifecycle does not allow. An ADR becomes SUPERSEDED only with --superseded-by.
@@ -20,7 +31,7 @@ ADR PROPOSED > ACCEPTED > SUPERSEDED. A plan or spec may return to DRAFT unless 
 
 This file is copied identically into smart-plan, smart-spec, smart-adr and smart-qa: change all four
 copies together.
-Exit 0: ok. Exit 1: a status move was refused. Exit 2: bad usage or unreadable file.
+Exit 0: ok. Exit 1: a status move was refused, or `tidy` found nothing usable. Exit 2: bad usage or unreadable file.
 """
 import argparse
 import json
@@ -37,6 +48,11 @@ LIFECYCLE = {
     "adr": ["PROPOSED", "ACCEPTED", "SUPERSEDED"],
 }
 TITLE = re.compile(r"^#\s+(Plan|Spec|ADR):\s*\S", re.I)
+MODULE = re.compile(r"[A-Z][A-Z0-9]*")
+# <APP>-<TYPE>-<NNN>, <APP>-<TYPE>-<MODULE>-<NNN>, or <APP>-<digits>, each with optional -<n> or -T<n> tails.
+# A module is read only after a type word, so other branch words are not taken for one.
+BRANCH_TICKET = re.compile(rf"[A-Z][A-Z0-9]*(?:-(?:{'|'.join(TYPES)})(?:-[A-Z][A-Z0-9]*)?)?-[0-9]+(?:-[A-Z]?[0-9]+)*",
+                           re.I | re.A)
 
 
 def die(msg, code=2):
@@ -56,14 +72,15 @@ def read_doc(path):
     except OSError:
         return None
     kind = None
+    h = {}
     for ln in lines:
         m = TITLE.match(ln)
         if m:
             kind = m.group(1).lower()
+            h["Title"] = ln.split(":", 1)[1].strip()
             break
     if kind is None:
         return None
-    h = {}
     for ln in lines:
         if ln.startswith("#"):
             continue  # the title line is not a header field
@@ -117,21 +134,63 @@ def cmd_suggest(a):
     if t not in TYPES:
         die(f"unknown TYPE {a.type!r}; use one of {' '.join(TYPES)}")
     root = Path(a.root)
-    app = app_name(root)
-    pat = re.compile(rf"^{re.escape(app)}-{t}-(\d+)$", re.I)
+    prefix = f"{app_name(root)}-{t}"
+    if a.module is not None:
+        if not MODULE.fullmatch(a.module.upper()):
+            die(f"bad module code {a.module!r}; use letters and digits, starting with a letter")
+        prefix += f"-{a.module.upper()}"
+    pat = re.compile(rf"^{re.escape(prefix)}-(\d+)$", re.I)
     top = 0
     for _, _, h in docs(root):
         m = pat.match(h.get("Ticket", ""))
         if m:
             top = max(top, int(m.group(1)))
-    print(f"{app}-{t}-{top + 1:03d}")
+    print(f"{prefix}-{top + 1:03d}")
+
+
+def cmd_modules(a):
+    root = Path(a.root)
+    pat = re.compile(rf"^{re.escape(app_name(root))}-(?:{'|'.join(TYPES)})-([A-Z][A-Z0-9]*)-(\d+)$", re.I)
+    newest = {}
+    for _, _, h in docs(root):
+        m = pat.match(h.get("Ticket", ""))
+        if m:
+            code, number = m.group(1).upper(), int(m.group(2))
+            if number >= newest.get(code, (0, ""))[0]:
+                newest[code] = (number, h["Title"])
+    for code, (_, title) in sorted(newest.items()):
+        print(f"{code}\t{''.join(ch for ch in title if ch.isprintable())}")
+
+
+def read_stdin():
+    return sys.stdin.buffer.read().decode("utf-8", "replace")
+
+
+def tidy(code):
+    """`code` made safe for file names and commands, or "" when nothing usable remains."""
+    code = re.sub(r"[^A-Za-z0-9._-]+", "-", code.strip())
+    return re.sub(r"\.{2,}", ".", code).strip("-.")
+
+
+def cmd_tidy(a):
+    code = tidy(read_stdin())
+    if not code:
+        sys.exit(1)
+    print("none" if code.lower() == "none" else code)
+
+
+def cmd_from_branch(a):
+    m = BRANCH_TICKET.search(read_stdin())
+    if m:
+        print(m.group(0).upper())
 
 
 def cmd_find(a):
-    if a.ticket.strip().lower() == "none":
+    want = tidy(a.ticket).upper()
+    if want in ("", "NONE"):
         return  # `none` means "no ticket": it names no piece of work, so nothing can match it
     for p, kind, h in docs(Path(a.root)):
-        if h.get("Ticket", "").upper() == a.ticket.upper():
+        if tidy(h.get("Ticket", "")).upper() == want:
             print(f"{kind}\t{h.get('Status', '?')}\t{p}")
 
 
@@ -178,7 +237,12 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("suggest")
     s.add_argument("type")
+    s.add_argument("--module")
     s.add_argument("--root", default=".")
+    m = sub.add_parser("modules")
+    m.add_argument("--root", default=".")
+    sub.add_parser("tidy")
+    sub.add_parser("from-branch")
     f = sub.add_parser("find")
     f.add_argument("ticket")
     f.add_argument("--root", default=".")
@@ -187,7 +251,8 @@ def main():
     t.add_argument("status")
     t.add_argument("--superseded-by")
     a = ap.parse_args()
-    {"suggest": cmd_suggest, "find": cmd_find, "set-status": cmd_set_status}[a.cmd](a)
+    {"suggest": cmd_suggest, "modules": cmd_modules, "tidy": cmd_tidy,
+     "from-branch": cmd_from_branch, "find": cmd_find, "set-status": cmd_set_status}[a.cmd](a)
 
 
 if __name__ == "__main__":

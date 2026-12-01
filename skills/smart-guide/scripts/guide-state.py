@@ -14,6 +14,8 @@ The rule table, first match wins, per document:
   spec DRAFT -> review it                       spec APPROVED with no plan -> /smart-plan
   plan DRAFT / APPROVED -> /smart-implement     plan IN PROGRESS -> /smart-implement (resume)
   plan DONE, no QA line -> /smart-qa
+  plan DONE, a QA finding OPEN, 2 fix rounds used -> no more fixes: /smart-qa --recheck while a finding is FIXED,
+      else /smart-plan (Follows: the plan) unless a plan no older than the open finding already follows it
   plan DONE, a QA finding OPEN -> /smart-fix (with --all when only MEDIUM or LOW are open)
   plan DONE, findings FIXED, none OPEN -> /smart-qa --recheck
   plan DONE, a finding DEFERRED, no follow-up plan yet -> /smart-plan (Follows: the plan)
@@ -48,10 +50,18 @@ DOC_DIRS = [".agents/plans", ".agents/specs", ".agents/adr", "docs/plans", "docs
 TITLE = re.compile(r"^#\s+(Plan|Spec|ADR):\s*\S", re.I)
 RETRO_DAYS = 14
 SHOW = 5
+FIX_LIMIT = 2
+LIMIT_WHY = f"the limit of {FIX_LIMIT} fix rounds is reached and a finding is still open"
 STATE_WORD = re.compile(r"\b(FIXED-VERIFIED|FIXED|OPEN|DISPUTED|DEFERRED)\b")
+TIME = r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}"  # a log stamp, to the minute
+PAST_MINUTE = r"(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"  # optional seconds and time zone
+FIX_WORD = r"\*{0,2}(?i:fix)\*{0,2}:\*{0,2}"  # `FIX:`, also in bold
+STAMP = rf"^\s*(?:[-*]\s+)?({TIME}){PAST_MINUTE}"
+# The space after the stamp belongs to the stamp group: two open `\s*` in a row backtrack badly on blank lines.
+FIX_LINE = re.compile(rf"^\s*(?:[-*]\s+)?(?:(?P<stamp>{TIME}){PAST_MINUTE}\s*)?{FIX_WORD}\s+(?P<rest>.*)$")
 # One log entry starts with its own id or ids: `[- ]<time stamp> [FIX: ]QA-1[, QA-2 | and QA-2] ...`. Ids that appear
 # only after the first em dash (the summary text) are mentions, not entries.
-ENTRY = re.compile(r"^\s*(?:[-*]\s+)?(?:\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}\s+)?(?:(?i:fix):\s+)?"
+ENTRY = re.compile(rf"^\s*(?:[-*]\s+)?(?:{TIME}{PAST_MINUTE}\s+)?(?:{FIX_WORD}\s+)?"
                    r"((?:QA-\d+(?:\s*(?:,|&|\band\b)\s*)?)+)")
 PAIR = re.compile(r"\bQA-(\d+)\s+(?:(?:CRITICAL|HIGH|MEDIUM|LOW)\s+)?(FIXED-VERIFIED|FIXED|OPEN|DISPUTED|DEFERRED)\b")
 
@@ -112,17 +122,19 @@ def read_doc(root, path, roots):
             v = field(ln, key)
             if v and key not in h:
                 h[key] = v
+    # Read the one header value first: a pattern that scans on from every repeat of the key is slow.
+    run_ref = next((v for ln in head if (v := field(ln, "Run reference"))), "")
+    created = re.search(r"\+\s*(\d{4}-\d{2}-\d{2})", run_ref)
     part = re.match(r"(\d+)\s+of\s+(\d+)", h.get("Part", ""))
     log = []
-    m = re.search(r"^## Execution log\b.*$", text, re.M)
-    if m:
+    for m in re.finditer(r"^## Execution log\b.*$", text, re.M):
         rest = text[m.end():]
         nxt = re.search(r"^## ", rest, re.M)
-        log = [ln for ln in (rest[:nxt.start()] if nxt else rest).splitlines() if ln.strip()]
+        log += [ln for ln in (rest[:nxt.start()] if nxt else rest).splitlines() if ln.strip()]
     return {
         "kind": kind, "path": path.relative_to(root).as_posix(), "status": h.get("Status", "").upper(),
         "ticket": h.get("Ticket", "none"), "part": (int(part.group(1)), int(part.group(2))) if part else None,
-        "series": h.get("Series"), "follows": norm_follows(roots, h.get("Follows")), "log": log, "mtime": path.stat().st_mtime,
+        "series": h.get("Series"), "created": created.group(1) if created else None, "follows": norm_follows(roots, h.get("Follows")), "log": log, "mtime": path.stat().st_mtime,
     }
 
 
@@ -176,6 +188,75 @@ def qa_info(log):
     return state, sev, verdict, report, sorted(pending)
 
 
+def fix_rounds(log):
+    """Fix rounds in a plan log: the rule of smart-fix's fix-rounds.py (change both together). Lines with the same
+    `(round <k>)` marker and report are one round; lines without a marker are one per time stamp and report."""
+    rounds = set()
+    for ln in log:
+        m = FIX_LINE.match(ln)
+        if not m:
+            continue
+        head = m["rest"].split("—", 1)[0]
+        if not re.search(r"\bFIXED\b(?!-)", head):
+            continue
+        mark = re.search(r"\(round (\d+)\)", head)
+        report = re.search(r"\[\[([^\]]+)\]\]", ln)
+        key = ("round", int(mark[1])) if mark else ("stamp", (m["stamp"] or "").replace("T", " "))
+        rounds.add(key + (report[1] if report else None,))
+    return len(rounds)
+
+
+def is_next_part(d, o):
+    """True when `o` is the part after `d`: the same Series, or, when `d` has none, a plan that follows it."""
+    if not (d["part"] and o["part"] and o["part"][0] == d["part"][0] + 1):
+        return False
+    return o["series"] == d["series"] if d["series"] else o["follows"] == d["path"]
+
+
+def follow_ups(d, docs):
+    """The plans that follow this plan, other than the next part of its series."""
+    return [o for o in docs if o["kind"] == "plan" and o["follows"] == d["path"] and not is_next_part(d, o)]
+
+
+def at_limit(d):
+    """True when a finished plan has a finding open and no fix round left."""
+    if d["status"] != "DONE":
+        return False
+    state, _, verdict, _, _ = qa_info(d["log"])
+    failing = "OPEN" in state.values() or (verdict == "FAIL" and not state)
+    return failing and fix_rounds(d["log"]) >= FIX_LIMIT
+
+
+def stamps(log, pattern):
+    return [m[1].replace("T", " ") for ln in log if (m := re.match(pattern, ln))]
+
+
+def covers(d, o):
+    """True when follow-up `o` carries the open work of `d`: it is not older than the latest OPEN line. An older
+    plan (such as an earlier deferral), finished or not, says nothing about a later open finding. Age is the
+    first log stamp; an unfinished plan with an empty log is dated by its `Run reference` day."""
+    opened = stamps(d["log"], STAMP + r"\s+QA-\d+[^—]*\bOPEN\b")
+    if not opened:
+        return o["status"] != "DONE"
+    started = stamps(o["log"], STAMP)
+    if started:
+        return min(started) >= max(opened)
+    return o["status"] != "DONE" and bool(o["created"]) and o["created"] >= max(opened)[:10]
+
+
+def held(d, docs):
+    """True while the next part must wait: `d` is stuck at the limit and no covering follow-up is finished."""
+    return at_limit(d) and not any(o["status"] == "DONE" and covers(d, o) for o in follow_ups(d, docs))
+
+
+def unplanned_next_part(d, docs):
+    """The item that asks for the next part's plan when that part has no file, else None."""
+    if not d["part"] or d["part"][0] >= d["part"][1] or any(o["kind"] == "plan" and is_next_part(d, o) for o in docs):
+        return None
+    return (f"/smart-plan{ticket_flag(d['ticket'])}",
+            f"part {d['part'][0] + 1} of {d['part'][1]} has no plan file yet")
+
+
 def in_cycle(d, by_path):
     """True when following the `Follows:` chain from d comes back to d (a corrupt chain must not hide it)."""
     seen, cur = {d["path"]}, d
@@ -199,10 +280,14 @@ def plan_item(d, by_path, docs):
                 if pred["status"] != "DONE":
                     return None
                 settle = plan_item(pred, by_path, docs)
-                if settle and (settle[0].startswith("/smart-fix") or settle[0].endswith("--recheck")):
+                if (settle and (settle[0].startswith("/smart-fix") or settle[0].endswith("--recheck"))) or (
+                        is_next_part(pred, d) and held(pred, docs)):
                     return None  # fix and verify the predecessor before the next part
         why = {"DRAFT": "the plan is a draft; approve it by running it", "APPROVED": "the plan is approved and not started",
                "IN PROGRESS": "work is under way; resume from the first unticked task"}[st]
+        pred = by_path.get((d["follows"] or "").strip("`"))
+        if pred and pred["kind"] == "plan" and not is_next_part(pred, d) and at_limit(pred):
+            why += f"; the plan it follows is at the limit of {FIX_LIMIT} fix rounds with a finding still open"
         return f"/smart-implement {q(path)}", why
     if st != "DONE":
         return None
@@ -210,6 +295,14 @@ def plan_item(d, by_path, docs):
     if verdict is None and not state:
         return f"/smart-qa {q(path)}", "the plan is done and no QA line is in its log"
     opened = [n for n, w in state.items() if w == "OPEN"]
+    if at_limit(d):
+        if any(w == "FIXED" for w in state.values()):
+            return f"/smart-qa {q(path)} --recheck", f"{LIMIT_WHY}; verify the fixed ones, do not start another fix"
+        if any(covers(d, o) for o in follow_ups(d, docs)):
+            # A follow-up plan carries the open work. A part still unplanned is asked for once that work is finished.
+            return None if held(d, docs) else unplanned_next_part(d, docs)
+        return (f"/smart-plan{ticket_flag(d['ticket'])} (Follows: {q(path)})",
+                f"{LIMIT_WHY}; fix by hand, plan the work, or accept the open findings")
     if opened or (verdict == "FAIL" and not state):
         report = q(report) if report else "<report>"
         if any(sev.get(n, "HIGH") in ("CRITICAL", "HIGH") for n in opened) or not opened:
@@ -218,9 +311,7 @@ def plan_item(d, by_path, docs):
     if any(w == "FIXED" for w in state.values()):
         return f"/smart-qa {q(path)} --recheck", "findings were fixed but only QA can verify them"
     if any(w == "DEFERRED" for w in state.values()):
-        followed = any(o["kind"] == "plan" and o["follows"] == path and not (
-            d["part"] and o["series"] == d["series"] and o["part"] and o["part"][0] == d["part"][0] + 1) for o in docs)
-        if followed:
+        if follow_ups(d, docs):
             return None  # a follow-up plan already carries the deferred work
         return (f"/smart-plan{ticket_flag(d['ticket'])} (Follows: {q(path)})",
                 "a finding was DEFERRED to a plan; the plan that follows it does not exist yet")

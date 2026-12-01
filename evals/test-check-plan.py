@@ -88,10 +88,26 @@ def test_series_coverage():
         check("without the sibling AC-2 is uncovered", "AC-2" in out, out)
 
 
+def test_free_ticket_codes():
+    with tempfile.TemporaryDirectory() as d:
+        for code in ("JIRA_12", "SMARTPLAN-FEAT-PAY-001", "HOTFIX", "v1.2"):
+            two = (f"- [ ] {code}-T1 change a thing — a.py · Accept: x · Verify: `echo ok` · Test: none — docs\n"
+                   f"- [ ] {code}-T2 change more — a.py · Accept: y · Verify: `echo ok` · Test: none — docs"
+                   f" · BLOCKED_BY: {code}-T1\n")
+            p = Path(d) / "plan.md"
+            p.write_text(plan(two).replace("Ticket: none", f"Ticket: {code}"))
+            rc, out = run(p, "--root", d)
+            check(f"task ids of ticket {code} pass", rc == 0, out)
+            p.write_text(plan(two.replace(f"{code}-T2", f"{code}X-T2")).replace("Ticket: none", f"Ticket: {code}"))
+            rc, out = run(p, "--root", d)
+            check(f"a task id of a longer code is refused for {code}", rc == 1 and "id should be" in out, out)
+
+
 def main():
     test_analysis_detection()
     test_spec_trace()
     test_series_coverage()
+    test_free_ticket_codes()
     if FAILS:
         print("\n".join(FAILS))
         print(f"{len(FAILS)} failure(s)")
