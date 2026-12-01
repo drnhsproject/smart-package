@@ -147,6 +147,23 @@ expects and skip the chat framing.
 End with one line: how many decisions were settled, how many by the user, how many assumed.
 Do not start the work the interview was preparing; that is a separate step the user orders.
 
+Then offer the next step as a numbered choice, in the user's language, and stop and wait. Show only the
+options that apply (a decision that is hard to reverse → ADR; a behaviour to pin down → Spec):
+
+```
+Next step:
+1. Write the Spec — `/smart-spec` (what must be true, with acceptance criteria)
+2. Record the ADR — `/smart-adr` (only when a decision is costly to reverse)
+3. Write the plan — `/smart-plan` with these decisions   (Recommended)
+4. Stop here
+```
+
+Say in one line that the plan should be small parts, not one big plan: each part has one outcome, few
+tasks, and detailed tasks (exact files, steps, Accept, Verify), so the build is clear, follows the project
+rules, and needs little rework. `/smart-plan` proposes the split when the work needs it. A reply that is a
+number or a command is the user's own order: run that skill with the Skill tool and hand it the Decisions
+list; an agent without a Skill tool prints the command instead.
+
 ## Never
 
 - Ask what the code, the rules, or the history already answers.
