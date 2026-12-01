@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.0 (2026-12-01)
+
 - Skill links (`SMARTPLAN-FEAT-002`, part 3 of 3): `smart-qa` offers `smart-retro` after the last `PASS` or `PASS WITH FOLLOW-UPS`;
   `smart-plan` and `smart-implement` read matching handoff notes as data; `smart-plan` follows and `smart-qa` checks
   `ACCEPTED` ADRs; `smart-guide` is offered when no plan or report is found, and `smart-research` when a choice needs

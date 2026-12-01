@@ -12,7 +12,7 @@
 | Verifikasi | Alur `interview.py` dijalankan sampai `DONE`; 9 file tes OK. Uji agen AC-12–AC-22 sesuai; QA part 3 `PASS`. Owner menerima uji agen T13–T18 (2026-12-01). |
 | Pelajaran | Setiap perintah baru yang menerima teks dari berkas butuh aturan karakter di tempat yang sama. |
 | Log Keyword | handoffs, ADR, `needs research`, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: belum di-commit. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
 
 ### Fix #8 — Pencarian tiket `smart-implement` bisa membaca baris judul
 
@@ -26,7 +26,7 @@
 | Verifikasi | Skrip sementara merah lalu hijau; 16 plan nyata terbaca baris headernya. Recheck QA: `FIXED-VERIFIED`. |
 | Pelajaran | Perintah di dalam instruksi skill diuji dengan data yang sengaja mengecoh. |
 | Log Keyword | smart-implement, `Ticket:`, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: di-commit di branch fitur, belum di-merge atau dirilis; salinan skill terpasang belum diperbarui. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
 
 ### Fix #7 — Tiket bermodul terbaca sebagian, dan pencarian tiket bisa mengambil dokumen lain
 
@@ -40,7 +40,7 @@
 | Verifikasi | Tes merah lalu hijau; 9 file tes OK. Uji agen pada salinan portfolio sesuai (AC-23, 27, 28, 29, 33); QA part 2 `PASS WITH FOLLOW-UPS`. Owner menerima uji agen T9–T11 (2026-12-01). **PENDING verifikasi** AC-26, 30, 31, 32. Batas diterima: R2-10 (kata branch sebelum kata tipe terbaca sebagai app dan modul). |
 | Pelajaran | Aturan yang harus sama di banyak skill diletakkan di skrip; kedua sisi perbandingan dinormalisasi. |
 | Log Keyword | ticket-tools, from-branch, tidy, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: di-commit di branch fitur, belum di-merge atau dirilis; salinan skill terpasang belum diperbarui. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
 
 ### Fix #6 — Baris `FIX:` dengan detik, tebal, atau zona waktu tidak dihitung sebagai putaran
 
@@ -54,7 +54,7 @@
 | Verifikasi | Tes merah (5 kegagalan) lalu hijau; 9 file tes OK. Tanpa review independen. QA ronde 4: `FIXED-VERIFIED`. Sisa LOW: QA-9 (bentuk di luar format baku). |
 | Pelajaran | Parser log buatan agen harus toleran pada variasi bentuk, dan diuji dengan variasi itu. |
 | Log Keyword | fix-rounds, `limit: open`, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: di-commit di branch fitur, belum di-merge atau dirilis; salinan skill terpasang belum diperbarui. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
 
 ### Fix #5 — Checker menebak catatan setelah `None.`; guide salah part berikutnya dan lambat: regresi dari Fix #4
 
@@ -68,7 +68,7 @@
 | Verifikasi | Tes merah lalu hijau; 9 file tes OK; 0,11 detik untuk 2000 pengulangan. QA ronde 3: QA-5/6/7 `FIXED-VERIFIED`, `PASS WITH FOLLOW-UPS`. Dua laporan lama kini ditolak, sesuai pilihan format. Sisa LOW: QA-2, QA-8. |
 | Pelajaran | Tetapkan format baku sejak awal; jangan menebak maksud teks bebas. |
 | Log Keyword | check-qa, `notes belong in`, is_next_part, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: di-commit di branch fitur, belum di-merge atau dirilis; salinan skill terpasang belum diperbarui. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
 
 ### Fix #4 — Plan mentok tersembunyi oleh follow-up lama; catatan `None.` bisa menyebut temuan terbuka
 
@@ -82,7 +82,7 @@
 | Verifikasi | Tes merah (5 dan 4 kegagalan) lalu hijau; 9 file tes OK. QA ronde 2: QA-1, QA-3, QA-4 `FIXED-VERIFIED`. Efek samping S-1 (kini QA-5, MEDIUM, OPEN): catatan sah seperti `None. QA-1 HIGH FIXED-VERIFIED.` kini ditolak. QA-2 DEFERRED. |
 | Pelajaran | Memperketat check-qa kembali menolak bentuk sah (pola Fix #3). Heuristik teks bebas perlu format yang ditetapkan, bukan regex tambahan. |
 | Log Keyword | guide-state, covers, `None.`, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: di-commit di branch fitur, belum di-merge atau dirilis; salinan skill terpasang belum diperbarui. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
 
 ### Fix #3 — check-qa menolak laporan sah dan lambat: regresi dari perbaikan review pada Fix #2
 
@@ -96,7 +96,7 @@
 | Verifikasi | Tes merah (20 kasus) lalu hijau; 9 file tes OK. Putaran kedua ini tidak direview ulang. |
 | Pelajaran | Memperketat validator wajib disertai tes bentuk sah yang harus tetap lolos, bukan hanya bentuk yang harus ditolak. |
 | Log Keyword | check-qa, `missing`, `bad finding heading`, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: di-commit di branch fitur, belum di-merge atau dirilis; salinan skill terpasang belum diperbarui. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
 
 ### Fix #2 — check-qa menolak `Fix steps` berbentuk daftar dan Findings berisi "None."
 
@@ -110,7 +110,7 @@
 | Verifikasi | Tes merah lalu hijau; ketiga laporan nyata sekarang `OK`, tidak ada laporan yang baru gagal. |
 | Pelajaran | Pemeriksa format diuji terhadap laporan nyata, bukan hanya contoh satu baris buatan sendiri. Perbaikannya sempat menimbulkan regresi: lihat Fix #3. |
 | Log Keyword | check-qa, `missing \`Fix steps:\``, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: di-commit di branch fitur, belum di-merge atau dirilis; salinan skill terpasang belum diperbarui. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
 
 ### Fix #1 — Batas 2 putaran fix bisa dilewati karena dihitung per laporan QA
 
@@ -124,4 +124,4 @@
 | Verifikasi | Skrip: tes merah (19 kegagalan penghitung, 9 guide) lalu hijau; review independen 15 temuan, semua ditangani. Perilaku instruksi diuji agen pada salinan proyek portfolio (2026-12-01): AC-1, AC-5, AC-6, AC-7, AC-8 sesuai. Owner menerima uji agen untuk T3 dan T4 (2026-12-01). **PENDING verifikasi** AC-3. Sisa LOW: follow-up lama yang belum selesai masih menutupi plan yang mentok. |
 | Pelajaran | Batas yang disimpan di dalam artefak yang bisa dibuat ulang bukan batas. |
 | Log Keyword | fix-rounds, `limit: reached`, Remediation, SMARTPLAN-FEAT-002 |
-| Deploy | BELUM DEPLOY: di-commit di branch fitur, belum di-merge atau dirilis; salinan skill terpasang belum diperbarui. |
+| Deploy | ✅ DIRILIS v1.0.0 (2026-12-01) di GitHub; belum dipasang di komputer owner. |
