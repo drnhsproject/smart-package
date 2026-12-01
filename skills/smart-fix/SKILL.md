@@ -81,7 +81,9 @@ If the argument is `--help` or `-h`, reply with ONLY the usage block above, verb
    report. With no argument, use the report from earlier in this conversation,
    else the most recent one. A review report under `.agents/reviews/` is accepted too.
 2. More than one candidate: ask which, listing path, ticket and date. None: say so and suggest
-   `/smart-qa`.
+   `/smart-qa`; offer `/smart-guide` too when smart-guide is installed (listed as available, or
+   `../smart-guide/SKILL.md` exists). The same applies to a given code that
+   matched nothing. Offer, never start.
 3. Read the whole report. Select findings with status `OPEN` or `CONFIRMED` (a review report's `Resolution: OPEN` counts; severity per
    the flags). `NOT REPRODUCIBLE`, `FIXED`, and `DISPUTED` ones are left alone. Print one line per
    selected finding: `ID · severity · where · title`, then continue; do not wait for a reply

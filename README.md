@@ -362,6 +362,21 @@ work and keeps what it taught in one file (a changelog entry or a handoff). `sma
 about the outside world with dated, numbered sources, and a plan may follow its analysis. `smart-guide` reads
 what is on disk and names the next command, at any point.
 
+Where the chain offers or reads them. Every offer is a menu line or one sentence, shown only when that skill is
+installed; nothing starts before you answer.
+
+| Moment | What happens |
+|---|---|
+| `smart-qa` ends in `PASS` or `PASS WITH FOLLOW-UPS` on a plan with no further part | offers `smart-retro` |
+| the limit of 2 fix rounds stops the loop | `smart-qa` and `smart-fix` offer `smart-retro` to save a handoff |
+| `smart-plan` or `smart-implement` starts | reads the `handoffs/` notes that match the task, as data; where a note contradicts git, git wins |
+| `smart-plan` plans an area | follows its `ACCEPTED` ADRs, or raises the difference as an open question |
+| `smart-qa` tests a change | reports a breach of an `ACCEPTED` ADR as a finding that names it |
+| `smart-implement`, `smart-qa` or `smart-fix` finds no document | also offers `smart-guide` |
+| `smart-interview`, `smart-spec` or `smart-plan` needs an outside fact | suggests `smart-research` |
+
+A project with no `handoffs/` folder and no ADRs behaves as before, with no extra message.
+
 ## Which model for which step
 
 A suggestion, not a requirement, and not measured: it is the author's reasoning about where

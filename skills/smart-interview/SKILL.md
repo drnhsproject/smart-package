@@ -99,6 +99,12 @@ with `settle --source evidence --ref <file:line or the earlier message>` and do 
 long search may go to a subagent started with a **fresh context window**; do not wait on it for
 questions that do not depend on that fact.
 
+A decision that depends on an outside fact the project cannot answer (a library's documented behaviour, a standard, a
+price, a legal text): say so in one line and suggest `/smart-research <question>`, only when smart-research is
+installed (listed as available, or `../smart-research/SKILL.md` exists). Do not start it. `settle` that
+decision with `--source assumed` and the answer `needs research: <recommended answer>`, so it shows under Open items
+and the rounds can end; a decision that depends on the same fact is settled the same way.
+
 ## Step 4: Rounds
 
 A decision is **ready** when everything it depends on is already settled. Work in rounds:
@@ -148,7 +154,8 @@ End with one line: how many decisions were settled, how many by the user, how ma
 Do not start the work the interview was preparing; that is a separate step the user orders.
 
 Then offer the next step as a numbered choice, in the user's language, and stop and wait. Show only the
-options that apply (a decision that is hard to reverse → ADR; a behaviour to pin down → Spec):
+options that apply (a decision that is hard to reverse → ADR; a behaviour to pin down → Spec) and whose skill is
+installed (listed as available, or `../<skill>/SKILL.md` exists):
 
 ```
 Next step:

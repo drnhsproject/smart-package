@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Skill links (`SMARTPLAN-FEAT-002`, part 3 of 3): `smart-qa` offers `smart-retro` after the last `PASS` or `PASS WITH FOLLOW-UPS`;
+  `smart-plan` and `smart-implement` read matching handoff notes as data; `smart-plan` follows and `smart-qa` checks
+  `ACCEPTED` ADRs; `smart-guide` is offered when no plan or report is found, and `smart-research` when a choice needs
+  an outside fact. Optional skills are offered only when installed, and none is started without your answer.
+
 - Tickets (`SMARTPLAN-FEAT-002`, part 2 of 3): `smart-plan`, `smart-spec` and `smart-adr` suggest a module ticket
   such as `SMARTPLAN-FEAT-PAY-001` when the work clearly belongs to one area, numbered per module. A code you give is
   accepted in any shape and only tidied for file names; the old format refusals are gone. `ticket-tools.py` (four

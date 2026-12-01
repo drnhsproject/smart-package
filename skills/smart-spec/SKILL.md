@@ -85,7 +85,10 @@ Remember what exists; never invent a path or command that was not found.
 4. Ask about the real gaps only, at most 6 questions in total, one decision per question, independent
    questions in one call (at most 4). If the `smart-interview` skill is installed, hand it the gaps and use
    the decisions it returns; otherwise ask inline with `AskUserQuestion`. A gap the user leaves open becomes
-   an item under `Open questions` with your recommended answer, never a hidden guess.
+   an item under `Open questions` with your recommended answer, never a hidden guess. A gap that depends on an outside
+   fact the project cannot answer (a library's documented behaviour, a standard, a price, a legal text): suggest
+   `/smart-research <question>`, only when smart-research is installed (listed as available, or `../smart-research/SKILL.md` exists),
+   and do not start it.
 
 ## Step 2 — Ticket
 

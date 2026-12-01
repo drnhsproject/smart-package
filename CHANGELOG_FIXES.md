@@ -1,5 +1,19 @@
 # Catatan Perbaikan
 
+### Fix #9 — Tautan skill baru bisa menjalankan teks tak tepercaya dan membuat interview macet
+
+| Kolom | Isi |
+|---|---|
+| Tanggal | 2026-12-01 |
+| File | `skills/smart-{implement,plan,qa,interview,spec}/SKILL.md` |
+| Masalah | Temuan review Part 3: kata dari plan masuk ke `grep` tanpa aturan karakter (R3-1); keputusan yang menunggu riset tak punya status (R3-2); ADR dipatuhi tanpa batas (R3-3); kata umum mencocokkan hampir semua catatan (R3-4); catatan yang melawan task tidak ditunjukkan (R3-5). |
+| Akar | Instruksi baru menyalin pola pencarian tanpa aturan kata aman yang sudah ada di `smart-retro`, dan tidak membatasi arti "patuhi". |
+| Fix | Aturan kata aman, ADR hanya mengikat desain, `settle --source assumed` untuk keputusan yang menunggu riset, dan catatan yang melawan task ditunjukkan sebelum mulai. |
+| Verifikasi | Alur `interview.py` dijalankan sampai `DONE`; 9 file tes OK. Uji agen AC-12–AC-22 sesuai; QA part 3 `PASS`. Owner menerima uji agen T13–T18 (2026-12-01). |
+| Pelajaran | Setiap perintah baru yang menerima teks dari berkas butuh aturan karakter di tempat yang sama. |
+| Log Keyword | handoffs, ADR, `needs research`, SMARTPLAN-FEAT-002 |
+| Deploy | BELUM DEPLOY: belum di-commit. |
+
 ### Fix #8 — Pencarian tiket `smart-implement` bisa membaca baris judul
 
 | Kolom | Isi |
