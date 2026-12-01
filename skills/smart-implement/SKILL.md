@@ -81,8 +81,15 @@ Flags combine.
 
 ## Step 1 — Locate the plan
 
-1. Use the path given. A ticket number instead of a path: search the plans folder for
-   `Ticket: <ID>` and take the plan that is not `DONE`. Otherwise take the plan delivered
+1. Use the path given. An argument that is not a file is a ticket code, of any shape (`ABC-123`, `JIRA_12`,
+   `HOTFIX`). Never put the typed text into a command: first tidy it by keeping ASCII letters, digits, `-`, `_` and
+   dots, turning each run of anything else into `-`, turning repeated dots into one, and dropping leading and trailing
+   `-` and `.`. Say in one line when the result differs from what was typed. List each plan's header ticket line with
+   `grep -rm1 -E '^(Status:.*)?Ticket:'` over the plans folder (a title that holds `Ticket:` is not matched), tidy each header value the same way, and keep only the plans whose whole value equals
+   the code, ignoring case, so `JIRA_12` never takes `JIRA_123`; take the one that is not `DONE`. A given code that
+   matches no open plan, or has nothing usable left: say so, list what matched, and ask. Never take another plan.
+   `<ticket>` in any later command, path or branch name is this tidied value, never the raw header text.
+   With no argument, take the plan delivered
    earlier in this conversation. Otherwise look in the plans folder (`.agents/plans/`, else
    `docs/plans/`, `plans/`, searched recursively through its `YYYY/MM/DD/` folders) for files
    with `Status: APPROVED` or `IN PROGRESS`.

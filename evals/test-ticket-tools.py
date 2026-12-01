@@ -178,6 +178,95 @@ def test_bom():
         check("F1 a BOM title that contains Status: is not rewritten, the header line is", rc == 0 and tricky.read_bytes() == want2, f"{rc} {err} {tricky.read_bytes()!r}")
 
 
+def test_modules():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d) / "smart-plan"
+        def doc(rel, kind, ticket, title):
+            write(root, rel, f"# {kind}: {title}\nStatus: DRAFT · Revision: 1 · Ticket: {ticket}\n")
+        doc(".agents/plans/a.md", "Plan", "SMARTPLAN-FEAT-002", "general work")
+        doc(".agents/plans/b.md", "Plan", "SMARTPLAN-FEAT-PAY-005", "pay later")
+        doc(".agents/plans/c.md", "Plan", "smartplan-feat-pay-001", "pay first")
+        doc(".agents/adr/d.md", "ADR", "SMARTPLAN-ADR-AUTH-002", "token store")
+        doc(".agents/plans/e.md", "Plan", "OTHERAPP-FEAT-SHIP-009", "another app")
+        doc(".agents/plans/f.md", "Plan", "SMARTPLAN-FEAT-2FA-001", "not a module code")
+        for args, want in ((("feat",), "SMARTPLAN-FEAT-003"),
+                           (("feat", "--module", "PAY"), "SMARTPLAN-FEAT-PAY-006"),
+                           (("FEAT", "--module", "pay"), "SMARTPLAN-FEAT-PAY-006"),
+                           (("feat", "--module", "SHIP"), "SMARTPLAN-FEAT-SHIP-001"),
+                           (("fix", "--module", "PAY"), "SMARTPLAN-FIX-PAY-001"),
+                           (("adr", "--module", "AUTH"), "SMARTPLAN-ADR-AUTH-003"),
+                           (("adr",), "SMARTPLAN-ADR-001")):
+            rc, out, err = run("suggest", *args, "--root", root)
+            check(f"suggest {' '.join(args)}", (rc, out) == (0, want), f"{rc} {out!r} {err}")
+        for bad in ("2FA", "PAY-1", "PA Y", "", "PAY;ls", "PÄY"):
+            rc, out, _ = run("suggest", "feat", "--module", bad, "--root", root)
+            check(f"suggest refuses module {bad!r}", rc == 2 and not out, f"{rc} {out!r}")
+        rc, out, _ = run("modules", "--root", root)
+        check("modules lists each code once with the newest title",
+              rc == 0 and out.splitlines() == ["AUTH\ttoken store", "PAY\tpay later"], repr(out))
+    with tempfile.TemporaryDirectory() as d:
+        rc, out, _ = run("modules", "--root", d)
+        check("modules of an empty project prints nothing", (rc, out) == (0, ""), f"{rc} {out!r}")
+
+
+def test_copies():
+    first = SCRIPT.read_bytes()
+    for skill in ("smart-spec", "smart-adr", "smart-qa"):
+        copy = SCRIPT.parents[2] / skill / "scripts" / SCRIPT.name
+        check(f"{skill} copy is identical", copy.read_bytes() == first)
+
+
+def test_find_whole_code():
+    with tempfile.TemporaryDirectory() as d:
+        for name, code in (("a", "JIRA_12"), ("b", "JIRA_123"), ("c", "SMARTPLAN-FEAT-PAY-001"), ("d", "SMARTPLAN-FEAT-PAY-0012")):
+            write(d, f".agents/specs/{name}.md", f"# Spec: {name}\nStatus: DRAFT · Revision: 1 · Ticket: {code}\n")
+        for code, name in (("JIRA_12", "a.md"), ("jira_123", "b.md"), ("SMARTPLAN-FEAT-PAY-001", "c.md")):
+            rc, out, _ = run("find", code, "--root", d)
+            check(f"find {code} takes the whole code", rc == 0 and len(out.splitlines()) == 1 and out.endswith(name), out)
+
+
+def test_find_legacy_header():
+    with tempfile.TemporaryDirectory() as d:
+        for name, code in (("old", "#123"), ("spaced", "PAY #12"), ("hash", "###"), ("plain", "1234")):
+            write(d, f".agents/plans/{name}.md", f"# Plan: {name}\nStatus: DRAFT · Revision: 1 · Ticket: {code}\n")
+        for code, name in (("123", "old.md"), ("#123", "old.md"), ("PAY-12", "spaced.md"), ("pay #12", "spaced.md")):
+            rc, out, _ = run("find", code, "--root", d)
+            check(f"R2-3 find {code!r} reads a header with unsafe characters",
+                  rc == 0 and len(out.splitlines()) == 1 and out.endswith(name), out)
+        for code in ("###", "", "..", "none"):
+            rc, out, _ = run("find", code, "--root", d)
+            check(f"R2-3 find {code!r} matches nothing", (rc, out) == (0, ""), out)
+
+
+def feed(cmd, text):
+    p = subprocess.run([sys.executable, "-I", str(SCRIPT), cmd], input=text.encode(), capture_output=True)
+    return p.returncode, p.stdout.decode().rstrip("\n")
+
+
+def test_tidy():
+    for given, want in (("JIRA_12", "JIRA_12"), ("HOTFIX", "HOTFIX"), ("SMARTPLAN-FEAT-PAY-001", "SMARTPLAN-FEAT-PAY-001"),
+                        ("PAY #12", "PAY-12"), ("../x", "x"), ("a..b", "a.b"), ("v1.2", "v1.2"), ("-rf", "rf"),
+                        (".hidden.", "hidden"), ("$(rm -rf /)", "rm--rf"), ("a;b|c`d'e\"f&g", "a-b-c-d-e-f-g"),
+                        ("one\ntwo", "one-two"), ("PÄY", "P-Y"), ("Pay-12", "Pay-12"), ("none", "none"), (" None ", "none")):
+        rc, out = feed("tidy", given + "\n")
+        check(f"tidy {given!r}", (rc, out) == (0, want), f"{rc} {out!r}")
+    for given in ("###", "", "   ", "../..", "/"):
+        rc, out = feed("tidy", given + "\n")
+        check(f"tidy leaves nothing of {given!r}", (rc, out) == (1, ""), f"{rc} {out!r}")
+
+
+def test_from_branch():
+    for branch, want in (("feature/smartplan-feat-pay-001-checkout", "SMARTPLAN-FEAT-PAY-001"),
+                         ("feature/smartplan-feat-003-x", "SMARTPLAN-FEAT-003"),
+                         ("PRTFL-191126-T0856", "PRTFL-191126-T0856"),
+                         ("feature/PRTFL-191126-T1301-ai-corner", "PRTFL-191126-T1301"),
+                         ("fix/ABC-123", "ABC-123"), ("app-adr-auth-002", "APP-ADR-AUTH-002"),
+                         ("feature/SMARTPLAN-FEAT-002-qa-fix-loop", "SMARTPLAN-FEAT-002"),
+                         ("main", ""), ("", ""), ("feature/no-number-here", ""), ("x/$(id);`ls`", "")):
+        rc, out = feed("from-branch", branch + "\n")
+        check(f"from-branch {branch!r}", (rc, out) == (0, want), f"{rc} {out!r}")
+
+
 def main():
     test_suggest()
     test_find()
@@ -186,6 +275,12 @@ def main():
     test_symlink_outside_root()
     test_find_none()
     test_bom()
+    test_modules()
+    test_copies()
+    test_tidy()
+    test_from_branch()
+    test_find_whole_code()
+    test_find_legacy_header()
     if FAILS:
         print("\n".join(FAILS))
         print(f"{len(FAILS)} failure(s)")

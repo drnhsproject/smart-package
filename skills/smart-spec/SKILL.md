@@ -90,15 +90,39 @@ Remember what exists; never invent a path or command that was not found.
 ## Step 2 — Ticket
 
 Take the ticket in this order: `--ticket=`, the user's message, the git branch name
-(`git branch --show-current`, first match of
-`[A-Za-z][A-Za-z0-9]*(?:-(?:FEAT|FIX|REFACTOR|CHORE|DOCS|PERF|TEST|ADR))?-[0-9]+(?:-[A-Za-z]?[0-9]+)*`,
-case-insensitive, uppercased), the `Ticket:` of an open Spec on the same topic. If none is found, suggest
-one: pick the kind of work the Spec describes (`FEAT`, `FIX`, `REFACTOR`, `CHORE`, `DOCS`, `PERF`, `TEST`)
-and run `python3 -I scripts/ticket-tools.py suggest <KIND> --root <project root>` (`scripts/` sits next to
-this `SKILL.md`). Ask once, suggestion first: use it, type another, or `none`. With `none` the header says
-`Ticket: none`. A ticket given by flag or message must match that same pattern (or be `none`); otherwise ask
-again, because it becomes part of the file name. Never invent a ticket and never apply a suggestion the
-user did not accept. Without Python 3, ask the plain question.
+(`git branch --show-current | python3 -I scripts/ticket-tools.py from-branch`, which prints the ticket uppercased,
+or nothing), the `Ticket:` of an open Spec on the same topic. `scripts/` sits next to this `SKILL.md`.
+
+**A code the user gives** (flag or message) is accepted whatever its shape, such as `JIRA_12` or `HOTFIX`: never
+ask about its format and never swap it for a suggestion. Before the code is used anywhere, tidy it. Pass it on
+standard input through a quoted heredoc, never as a command argument, and replace any line break with a space:
+
+```
+python3 -I scripts/ticket-tools.py tidy <<'TICKET_CODE'
+<the code as typed>
+TICKET_CODE
+```
+
+Use only the printed value in the header, the file name and later commands. When it differs from what was
+typed, say so in one line (`PAY #12` is saved as `PAY-12`) and continue. Exit 1 means nothing usable remains: ask
+for another code or `none`. A code read from a file header is tidied the same way. `none` means no ticket.
+Without Python 3, apply the rule by hand: keep ASCII letters, digits, `-`, `_` and dots; each run of anything
+else becomes `-`; repeated dots become one dot; drop leading and trailing `-` and `.`.
+
+If none is found, suggest one: pick the kind of work the Spec describes (`FEAT`, `FIX`, `REFACTOR`, `CHORE`, `DOCS`,
+`PERF`, `TEST`).
+
+**A suggestion fits the work.** When it clearly belongs to one feature area (payment, login, reporting), name the
+area in the ticket. `python3 -I scripts/ticket-tools.py modules --root <project root>` lists the module codes in use:
+reuse the one for this area, otherwise propose a short new one (uppercase letters and digits, starting with a letter,
+such as `PAY`). Run `suggest <KIND> --module <CODE> --root <project root>` and also `suggest <KIND> --root <project root>`:
+offer the module form `<APP>-<KIND>-<MODULE>-<NNN>` first and the general `<APP>-<KIND>-<NNN>` second. When no single
+area is clear, offer the general form only. The app name comes from the project's manifest (else its folder), and
+each form counts its own numbers from the plans, specs and ADR folders.
+
+Ask once, the first suggestion recommended: use a suggestion, type another code, or `none`. With `none` the header
+says `Ticket: none`. Never invent a ticket and never apply a suggestion the user did not accept. Without Python 3,
+ask the plain question.
 
 ## Step 3 — Test approach
 

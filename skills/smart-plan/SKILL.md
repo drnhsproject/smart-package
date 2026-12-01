@@ -113,23 +113,47 @@ when the code is known and the questions can be sharp.
 
 Every plan carries the ticket it belongs to, in the header and in every task id. Take it,
 in this order, from: `--ticket=`, the user's message, the `Ticket:` of the Spec the plan follows (see "Following a Spec" in Step 4), the current git branch name
-(`git branch --show-current`, first match of `[A-Za-z][A-Za-z0-9]*(?:-(?:FEAT|FIX|REFACTOR|CHORE|DOCS|PERF|TEST|ADR))?-[0-9]+(?:-[A-Za-z]?[0-9]+)*`, case-insensitive, uppercased, so `feature/smartplan-feat-003-x` gives `SMARTPLAN-FEAT-003` and `PRTFL-191126-T0856` is kept whole), the
-newest open plan's `Ticket:`.
+(`git branch --show-current | python3 -I scripts/ticket-tools.py from-branch`, which prints the ticket uppercased, so
+`feature/smartplan-feat-pay-001-checkout` gives `SMARTPLAN-FEAT-PAY-001` and `PRTFL-191126-T0856` is kept whole; it
+prints nothing for a branch with no such shape), the newest open plan's `Ticket:`. `scripts/` sits next to this
+`SKILL.md`.
+
+**A code the user gives** (flag or message) is accepted whatever its shape, such as `JIRA_12` or `HOTFIX`: never
+ask about its format and never swap it for a suggestion. Before the code is used anywhere, tidy it. Pass it on
+standard input through a quoted heredoc, never as a command argument, and replace any line break with a space:
+
+```
+python3 -I scripts/ticket-tools.py tidy <<'TICKET_CODE'
+<the code as typed>
+TICKET_CODE
+```
+
+Use only the printed value in the header, the file name, the task ids and later commands. When it differs from what was
+typed, say so in one line (`PAY #12` is saved as `PAY-12`) and continue. Exit 1 means nothing usable remains: ask
+for another code or `none`. A code read from a file header is tidied the same way. `none` means no ticket.
+Without Python 3, apply the rule by hand: keep ASCII letters, digits, `-`, `_` and dots; each run of anything
+else becomes `-`; repeated dots become one dot; drop leading and trailing `-` and `.`.
 
 If none is found, **suggest one instead of asking an open question.** Pick the kind of work
-(`FEAT`, `FIX`, `REFACTOR`, `CHORE`, `DOCS`, `PERF`, `TEST`) from the task, then run
-`python3 -I scripts/ticket-tools.py suggest <KIND> --root <project root>` (`scripts/` sits next to this
-`SKILL.md`). It prints the next `<APP>-<KIND>-<NNN>`: the app name comes from the project's manifest
-(else its folder), and the number is one above the highest already used for that app and kind in the
-plans, specs and ADR folders. Ask once, suggestion first: use `<suggestion>`, type another ticket, or
+(`FEAT`, `FIX`, `REFACTOR`, `CHORE`, `DOCS`, `PERF`, `TEST`) from the task.
+
+**A suggestion fits the work.** When it clearly belongs to one feature area (payment, login, reporting), name the
+area in the ticket. `python3 -I scripts/ticket-tools.py modules --root <project root>` lists the module codes in use:
+reuse the one for this area, otherwise propose a short new one (uppercase letters and digits, starting with a letter,
+such as `PAY`). Run `suggest <KIND> --module <CODE> --root <project root>` and also `suggest <KIND> --root <project root>`:
+offer the module form `<APP>-<KIND>-<MODULE>-<NNN>` first and the general `<APP>-<KIND>-<NNN>` second. When no single
+area is clear, offer the general form only. The app name comes from the project's manifest (else its folder), and
+each form counts its own numbers from the plans, specs and ADR folders.
+
+Ask once, the first suggestion recommended: use a suggestion, type another code, or
 `none`. With no Python 3, ask the plain question ("Which ticket is this for? Reply `none` if there is
 no ticket"). With no ticket, the header says `Ticket: none` and task ids are plain `T<n>`. Never invent
 a ticket number and never apply a suggestion the user has not accepted.
 
 **Reuse check.** When the ticket came from the branch name or the newest plan (not from `--ticket=` or
-the user's own message), `grep -rl 'Ticket: <ID>'` over the plans folder. If a plan with that ticket is
-already `DONE`, or covers a different topic, ask once: a new ticket (offer the shape the project's recent
-tickets have), keep this one, or `none`. A ticket names one piece of work: two unrelated plans under one
+the user's own message), run `python3 -I scripts/ticket-tools.py find '<tidied code>' --root <project root>`, which
+matches the whole code only. If a plan with that ticket is
+already `DONE`, or covers a different topic, ask once: a new ticket (suggested as above), keep this one, or `none`. A ticket names one piece of work: two unrelated plans under one
 ticket share task ids, and `/smart-implement <ticket>` can no longer tell them apart.
 
 ## Step 2 — Explore, smallest context first (token budget discipline)

@@ -26,7 +26,7 @@ Self-check → Save → Stop**. A decision that is cheap to reverse, or obvious,
 
 ```
 /smart-adr <decision>                  gate the decision, write the ADR, save it
-/smart-adr <decision> --ticket=ABC-1   ticket to put on the ADR (default: a suggested <APP>-ADR-<NNN>)
+/smart-adr <decision> --ticket=ABC-1   ticket to put on the ADR (default: a suggested ADR id, with the area when clear)
 /smart-adr <decision> --supersedes=<path>  the older ADR this one replaces (path from the project root)
 /smart-adr <decision> --no-save        chat only, write nothing
 /smart-adr --help                      show this list and stop
@@ -99,14 +99,40 @@ Never override on your own.
 
 ## Step 3 — Ticket
 
-The ADR's own id is always a suggested `<APP>-ADR-<NNN>`: run
-`python3 -I scripts/ticket-tools.py suggest ADR --root <project root>` (`scripts/` sits next to this
-`SKILL.md`), then ask once, suggestion first: use it, or type another. `--ticket=` replaces the suggestion
-and must match `[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z][A-Za-z0-9]*)*-[0-9]+` (otherwise ask again, because it
-becomes part of the file name). Never apply a suggestion the user did not accept. Without Python 3, ask for
-the id in the same `<APP>-ADR-<NNN>` shape.
-If the decision belongs to feature work with a ticket (`--ticket` of the work, the user's message, the git
-branch name, the open plan's `Ticket:`), put it in the header as `Related:`; it never replaces the ADR's own id.
+The ADR has its own id, suggested unless the user gives one. `scripts/` sits next to this `SKILL.md`.
+
+**A suggestion fits the work.** When it clearly belongs to one feature area (payment, login, reporting), name the
+area in the ticket. `python3 -I scripts/ticket-tools.py modules --root <project root>` lists the module codes in use:
+reuse the one for this area, otherwise propose a short new one (uppercase letters and digits, starting with a letter,
+such as `PAY`). Run `suggest ADR --module <CODE> --root <project root>` and also `suggest ADR --root <project root>`:
+offer the module form `<APP>-ADR-<MODULE>-<NNN>` first and the general `<APP>-ADR-<NNN>` second. When no single
+area is clear, offer the general form only. The app name comes from the project's manifest (else its folder), and
+each form counts its own numbers from the plans, specs and ADR folders.
+
+Ask once, the first suggestion recommended: use a suggestion or type another code. Never apply a suggestion the user
+did not accept. Without Python 3, ask for the id in the `<APP>-ADR-<NNN>` shape. Only `--ticket=`, or a code the
+user says is this ADR's id, replaces the suggestion; any other ticket in the message is `Related:`.
+
+**An ADR id the user gives** is accepted whatever its shape, such as `JIRA_12` or `HOTFIX`: never
+ask about its format and never swap it for a suggestion. Before the code is used anywhere, tidy it. Pass it on
+standard input through a quoted heredoc, never as a command argument, and replace any line break with a space:
+
+```
+python3 -I scripts/ticket-tools.py tidy <<'TICKET_CODE'
+<the code as typed>
+TICKET_CODE
+```
+
+Use only the printed value in the header, the file name and later commands. When it differs from what was
+typed, say so in one line (`PAY #12` is saved as `PAY-12`) and continue. Exit 1 means nothing usable remains: ask
+for another code or `none`. A code read from a file header is tidied the same way. With `none` the header says
+`Ticket: none` and the file name leaves the ticket out.
+Without Python 3, apply the rule by hand: keep ASCII letters, digits, `-`, `_` and dots; each run of anything
+else becomes `-`; repeated dots become one dot; drop leading and trailing `-` and `.`.
+
+If the decision belongs to feature work with a ticket (named in the user's message, or read from the git
+branch name with `git branch --show-current | python3 -I scripts/ticket-tools.py from-branch`, or the open plan's
+`Ticket:`), tidy it the same way and put it in the header as `Related:`; it never replaces the ADR's own id.
 
 ## Step 4 — Draft
 
