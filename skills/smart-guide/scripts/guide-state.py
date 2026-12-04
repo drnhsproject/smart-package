@@ -20,6 +20,7 @@ The rule table, first match wins, per document:
   plan DONE, findings FIXED, none OPEN -> /smart-qa --recheck
   plan DONE, a finding DEFERRED, no follow-up plan yet -> /smart-plan (Follows: the plan)
   plan DONE, QA clean, part n of m with n < m -> /smart-implement <next part> (or /smart-plan if it has no file)
+  plan DONE, QA clean, last part or no part, smart-pr installed, unpushed commits on a feature branch -> /smart-pr
   plan DONE, QA clean, last part or no part, finished within 14 days -> /smart-retro
   ADR PROPOSED -> review it
 QA log entries are read one per line: `[- ]<time stamp> [FIX: ]QA-<n>[, QA-<m>] [SEVERITY] STATE — summary`; ids
@@ -52,6 +53,9 @@ RETRO_DAYS = 14
 SHOW = 5
 FIX_LIMIT = 2
 LIMIT_WHY = f"the limit of {FIX_LIMIT} fix rounds is reached and a finding is still open"
+# The branches smart-implement and smart-pr protect (change both together).
+PROTECTED = ("main", "master", "develop", "staging", "production")
+PROTECTED_PREFIX = "release/"
 STATE_WORD = re.compile(r"\b(FIXED-VERIFIED|FIXED|OPEN|DISPUTED|DEFERRED)\b")
 TIME = r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}"  # a log stamp, to the minute
 PAST_MINUTE = r"(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"  # optional seconds and time zone
@@ -270,7 +274,7 @@ def in_cycle(d, by_path):
     return False
 
 
-def plan_item(d, by_path, docs):
+def plan_item(d, by_path, docs, pr_ready=False):
     """(label, next, why) for one plan, or None when nothing is needed."""
     path, st = d["path"], d["status"]
     if st in ("DRAFT", "APPROVED", "IN PROGRESS"):
@@ -279,7 +283,7 @@ def plan_item(d, by_path, docs):
             if pred and pred["kind"] == "plan":
                 if pred["status"] != "DONE":
                     return None
-                settle = plan_item(pred, by_path, docs)
+                settle = plan_item(pred, by_path, docs, pr_ready)
                 if (settle and (settle[0].startswith("/smart-fix") or settle[0].endswith("--recheck"))) or (
                         is_next_part(pred, d) and held(pred, docs)):
                     return None  # fix and verify the predecessor before the next part
@@ -326,17 +330,19 @@ def plan_item(d, by_path, docs):
         if nxt["status"] == "DONE":
             return None
         return f"/smart-implement {q(nxt['path'])}", f"QA is clean; the next part ({n} of {d['part'][1]}) is waiting"
+    if pr_ready:
+        return "/smart-pr", "QA is clean and the branch has commits not on a remote"
     if time.time() - d["mtime"] <= RETRO_DAYS * 86400:
-        return "/smart-retro", "QA is clean and the work is recent; commit first (your own commit skill), then record what it taught"
+        return "/smart-retro", "QA is clean and the work is recent; commit first with git, then record what it taught"
     return None
 
 
-def items(docs):
+def items(docs, pr_ready=False):
     by_path = {d["path"]: d for d in docs}
     out = []
     for d in docs:
         if d["kind"] == "plan":
-            r = plan_item(d, by_path, docs)
+            r = plan_item(d, by_path, docs, pr_ready)
             if r:
                 out.append((d, r[0], r[1]))
         elif d["kind"] == "spec":
@@ -359,13 +365,43 @@ def items(docs):
     return unique
 
 
-def uncommitted(root):
+def _git(root, *args):
     try:
-        r = subprocess.run(["git", "-c", "core.fsmonitor=false", "status", "--porcelain", "-uall"], cwd=root,
-                           capture_output=True, text=True, timeout=30, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+        return subprocess.run(["git", "-c", "core.fsmonitor=false", *args], cwd=root,
+                              capture_output=True, text=True, timeout=30, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
     except (OSError, subprocess.SubprocessError):
-        return 0
-    return len([ln for ln in r.stdout.splitlines() if ln.strip()]) if r.returncode == 0 else 0
+        return None
+
+
+def uncommitted(root):
+    r = _git(root, "status", "--porcelain", "-uall")
+    return len([ln for ln in r.stdout.splitlines() if ln.strip()]) if r and r.returncode == 0 else 0
+
+
+def git_pr_state(root):
+    """Return (branch, is_protected, unpushed_count) for the repository at root."""
+    b = _git(root, "symbolic-ref", "--short", "HEAD")
+    if not b or b.returncode != 0:
+        return None, False, 0
+    branch = b.stdout.strip()
+    prot = branch in PROTECTED or branch.startswith(PROTECTED_PREFIX)
+    if prot:
+        return branch, prot, 0
+    u = _git(root, "rev-list", "--count", "HEAD", "--not", "--remotes")
+    unpushed = int(u.stdout.strip()) if u and u.returncode == 0 and u.stdout.strip().isdigit() else 0
+    return branch, prot, unpushed
+
+
+def pr_installed(skills_dir=None):
+    base = Path(skills_dir) if skills_dir else Path(__file__).resolve().parent.parent.parent
+    skill_md = base / "smart-pr" / "SKILL.md"
+    if not skill_md.exists():
+        return False
+    try:
+        skill_md.resolve().relative_to((base / "smart-pr").resolve())
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def cmd_state(args):
@@ -374,8 +410,11 @@ def cmd_state(args):
         print(f"not a directory: {args.root}", file=sys.stderr)
         return 2
     docs = scan(root, (str(root), os.path.abspath(args.root)))
-    its = items(docs)
+    has_pr = pr_installed(args.skills_dir)
+    branch, prot, unpushed = git_pr_state(root) if has_pr else (None, False, 0)
     changed = uncommitted(root)
+    pr_avail = has_pr and branch is not None and not prot
+    its = items(docs, pr_ready=pr_avail and unpushed > 0)
     print("== work items (newest first) ==")
     if not its:
         print("none")
@@ -384,9 +423,15 @@ def cmd_state(args):
         print(f"{i}. {label} {clean(d['path'])}")
         print(f"   NEXT: {clean(nxt)}")
         print(f"   WHY: {clean(why)}")
-        owner = qa_info(d["log"])[4] if d["kind"] == "plan" else []
-        if owner:
-            print(f"   NOTE: {len(owner)} OWNER-VERIFY check(s) still pending: {', '.join(clean(o) for o in owner)}")
+        if d["kind"] == "plan":
+            _, _, verdict, _, owner = qa_info(d["log"])
+            if owner:
+                print(f"   NOTE: {len(owner)} OWNER-VERIFY check(s) still pending: {', '.join(clean(o) for o in owner)}")
+            if pr_avail and d["status"] == "DONE" and not (d["part"] and d["part"][0] < d["part"][1]):
+                if nxt == "/smart-retro" and unpushed == 0 and changed > 0:
+                    print("   NOTE: uncommitted changes only — commit with git, then use /smart-pr")
+                elif nxt.startswith("/smart-fix") and verdict == "PASS WITH FOLLOW-UPS":
+                    print("   NOTE: QA passed with follow-ups — fix them first or use /smart-pr")
     if len(its) > SHOW:
         print(f"({len(its) - SHOW} more not shown)")
     if changed:
@@ -432,6 +477,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("state")
     s.add_argument("--root", default=".")
+    s.add_argument("--skills-dir")
     k = sub.add_parser("skills")
     k.add_argument("--dir")
     args = ap.parse_args()

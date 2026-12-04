@@ -211,7 +211,7 @@ def test_modules():
 
 def test_copies():
     first = SCRIPT.read_bytes()
-    for skill in ("smart-spec", "smart-adr", "smart-qa"):
+    for skill in ("smart-spec", "smart-adr", "smart-qa", "smart-pr"):
         copy = SCRIPT.parents[2] / skill / "scripts" / SCRIPT.name
         check(f"{skill} copy is identical", copy.read_bytes() == first)
 

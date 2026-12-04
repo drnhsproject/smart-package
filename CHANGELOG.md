@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- New optional skill `smart-pr` (`SMARTPLAN-FEAT-PR-001`, part 1 of 4): writes a pull request or merge request
+  title and body from the branch's real commits and changes and the QA status of the work. It needs no skill
+  outside this package; sending comes in the entry below. Script `smart-pr/scripts/pr-tools.py` (`check`, `qa`, `template`,
+  `check-text`) with a copy of `ticket-tools.py`.
+- `smart-pr` (`SMARTPLAN-FEAT-PR-001`, part 2 of 4) can push the branch and open or update a GitHub pull request, each as
+  its own step with its own yes: `plan-push` and `push`, `plan-pr` and `pr` in `pr-tools.py`. No force, no merge, no
+  upstream; a push URL that shows no host, several push URLs, another platform, or a `gh` that is missing or signed out
+  give text only. Tested against a local bare repository and a stand-in `gh`, not a real GitHub.
+- `smart-qa` and `smart-guide` (`SMARTPLAN-FEAT-PR-001`, part 3 of 4) now offer `smart-pr` when installed after a
+  passing QA with no further part (and `smart-guide` notes it for uncommitted-only or `PASS WITH FOLLOW-UPS` work on
+  a feature branch, never on `FAIL` or a protected branch). Both edited menus say `git` instead of a separate commit
+  skill.
+- New check `evals/test-scope-trace.py`: the copies of `scope-trace.py` must be identical.
+
 ## 1.0.1 (2026-12-01)
 
 - Security: `smart-qa` now uses a project's test setup only through the project's own commands. It never opens or

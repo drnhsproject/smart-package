@@ -419,12 +419,12 @@ Next step:
 In the normal menu, show only the options that apply, renumbered: no option 1 when no CRITICAL or HIGH finding is open (the
 first fix option is then "fix everything", with `--all`), no "fix everything" option when there is nothing
 below HIGH, and mark the plan-first option on the findings that need it. After a `PASS`: say it is safe to ship on this evidence and offer
-"1. Stop here" or "2. Commit", plus "Next part" (`/smart-implement <next part path>`) when the plan
-is Part n of m with n < m (the user's own commit skill or `git`, never done by this
-skill). When the plan has no further part (no `Part:` line, or part n of n), also offer one more option
-after a PASS: "Record what it taught — `/smart-retro`", only when smart-retro is installed (listed as available, or
-`../smart-retro/SKILL.md` exists). A `PASS` menu holds no other option. On the same two conditions, the menu after
-`PASS WITH FOLLOW-UPS` also offers `/smart-retro`, listed after the fix options and before "Stop here". A reply that
+"1. Stop here" or "2. Commit" (with `git`, never done by this skill), plus "Next part" (`/smart-implement <next part path>`) when the plan
+is Part n of m with n < m. When the plan has no further part (no `Part:` line, or part n of n), also offer
+"Record what it taught — `/smart-retro`" when smart-retro is installed, and
+"Open a pull request — `/smart-pr` (needs committed work; pushing and opening the request are separate steps there)"
+when smart-pr is installed. A `PASS` menu holds no other option, and neither `FAIL` nor the limit menu ever offers `smart-pr`. On the same two conditions (no further part and the skill is installed), the menu after
+`PASS WITH FOLLOW-UPS` also offers `/smart-retro` and `/smart-pr`, listed after the fix options and before "Stop here". A reply that
 is a number or a command is the user's own order: run that skill with the
 Skill tool on this report, and let it show its own next step; an agent without a Skill tool prints
 the command instead. Anything else starts nothing.
