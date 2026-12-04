@@ -1,0 +1,58 @@
+[
+ {
+  "trigger": true,
+  "query": "/smart-pr"
+ },
+ {
+  "trigger": true,
+  "query": "/smart-pr --base=develop"
+ },
+ {
+  "trigger": true,
+  "query": "Write the pull request for this branch."
+ },
+ {
+  "trigger": true,
+  "query": "Prepare a PR title and body from my commits and the QA result."
+ },
+ {
+  "trigger": true,
+  "query": "Draft the merge request description for the work I just finished."
+ },
+ {
+  "trigger": true,
+  "query": "Buatkan PR untuk branch ini."
+ },
+ {
+  "trigger": true,
+  "query": "Siapkan judul dan isi merge request dari pekerjaan tadi."
+ },
+ {
+  "trigger": false,
+  "query": "Commit my changes."
+ },
+ {
+  "trigger": false,
+  "query": "Review this pull request and tell me what is wrong with it."
+ },
+ {
+  "trigger": false,
+  "query": "Test what we just built and look for security bugs."
+ },
+ {
+  "trigger": false,
+  "query": "Fix the findings in the QA report."
+ },
+ {
+  "trigger": false,
+  "query": "Plan how to add a pull request template to this project."
+ },
+ {
+  "trigger": false,
+  "query": "Merge the open pull request."
+ },
+ {
+  "trigger": false,
+  "query": "Apa yang harus saya kerjakan berikutnya?"
+ }
+]
