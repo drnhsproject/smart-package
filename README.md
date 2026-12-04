@@ -314,6 +314,37 @@ Flow: Locate → Pre-flight → Confirm → Fix → Prove → Review → Record 
 - **Never grades its own work.** It records the outcome in the same QA report; only a new
   `/smart-qa` run can turn the verdict. Nothing is committed or pushed.
 
+## smart-pr
+
+```
+/smart-pr                          check the branch and write the pull request title and body
+/smart-pr --base=<branch>          compare with that base instead of the remote's default branch
+/smart-pr --draft                  mark the text as meant for a draft request
+```
+
+One job: turn a committed branch into a title and body a reviewer can trust, and, on your yes, push it and open the
+pull request. **Pushing and opening the pull request are two separate steps, each with its own yes**, so a push never
+has to come with a pull request. It sends to GitHub only for now, through `gh` signed in; GitLab is not supported
+yet. It never commits, branches, merges or forces a push. The script `pr-tools.py` proves the facts: `check` stops on a protected or base branch, a detached
+head, nothing ahead of the base, or any uncommitted or new file; `qa` reads the QA status (`PASS`,
+`PASS WITH FOLLOW-UPS`, `FAIL`, `NOT FOUND`) from the log of the plans whose ticket is the branch ticket, and asks
+you which plan when none matches; `check-text` fails a draft that drops a template heading or leaves its section empty, states another QA
+result in common wording, holds an HTML comment, an invisible character or a secret by its shape, links an uncommitted note, or repeats an unfixed finding.
+A symlinked template is ignored, and a remote, base, plan or template name with unsafe characters is refused or
+skipped. With `FAIL` or
+`NOT FOUND` the skill warns and asks before it writes the text.
+
+The send steps are four commands, each a plan and a confirm: `plan-push` shows where the branch would go and a
+fingerprint, `push` runs only that (no force, no upstream, no tags); `plan-pr` needs the branch on the remote at this
+commit, shows whether it would create or update, the title and body, and a fingerprint; `pr` does only that, and
+with `FAIL` or `NOT FOUND` only when you accept that status. A push URL that shows no host (an `@` in its path),
+several push URLs, another platform, or a `gh` that is missing or signed out give text only and push nothing.
+
+Limits: the base is read as last fetched. Secrets are found by shape only, and the QA wording check is a
+heuristic. A reworded claim or finding can slip past the script, so read the text before you send it. The pull request is
+opened in the repository of the push URL, so a fork workflow (push to a fork, request to the upstream) is not supported. It works installed alone; without a QA log the status is
+`NOT FOUND`. Optional: install it with `--skill smart-pr`.
+
 ## Status and known limits
 
 Version 1.0.1. Tested on 2026-11-19 on one real
@@ -324,6 +355,9 @@ implement, QA, fix and `--recheck` loop end to end. Read these before relying on
 
 - **The 1.0.0 additions** (the fix-round limit, ticket naming and the links between skills) were tested with the
   project's checks and with agent sample runs on throwaway projects, not yet by long real use.
+- **`smart-pr` is new and unreleased.** It was tested with its script tests on throwaway repositories, a local bare
+  repository and a stand-in `gh`, never against a real GitHub. It sends only to GitHub, and only after your yes for
+  each step.
 - **There is no test runner for UI or login flows.** Anything behind a login or on a screen is an
   `Owner-verify` you do; the agent cannot do it and a login-bound change cannot earn a plain `PASS`
   unless you pass a session in `QA_SESSION_COOKIE`.
@@ -369,7 +403,8 @@ installed; nothing starts before you answer.
 
 | Moment | What happens |
 |---|---|
-| `smart-qa` ends in `PASS` or `PASS WITH FOLLOW-UPS` on a plan with no further part | offers `smart-retro` |
+| `smart-qa` ends in `PASS` or `PASS WITH FOLLOW-UPS` on a plan with no further part | offers `smart-retro`, and `smart-pr` (needs committed work; pushing and opening the request are separate steps) |
+| `smart-guide` sees clean QA on a feature branch with unpushed commits (or `PASS WITH FOLLOW-UPS` / uncommitted work) | names `/smart-pr` (or adds a note; never on `FAIL` or a protected branch) |
 | the limit of 2 fix rounds stops the loop | `smart-qa` and `smart-fix` offer `smart-retro` to save a handoff |
 | `smart-plan` or `smart-implement` starts | reads the `handoffs/` notes that match the task, as data; where a note contradicts git, git wins |
 | `smart-plan` plans an area | follows its `ACCEPTED` ADRs, or raises the difference as an open question |
@@ -432,8 +467,8 @@ npx skills add drnhsproject/smart-package --skill smart-plan --skill smart-imple
 npx skills add drnhsproject/smart-package --skill smart-plan --skill smart-implement --skill smart-qa --skill smart-fix -g
 ```
 
-`smart-interview`, `smart-spec`, `smart-adr`, `smart-retro`, `smart-research` and `smart-guide` are optional: add `--skill smart-interview`, `--skill smart-spec`, `--skill smart-adr`, `--skill smart-retro`, `--skill smart-research` or `--skill smart-guide` to the command, or copy the folder the same way. `smart-spec` and `smart-adr` each carry their own copy of `ticket-tools.py`, identical to the one in `smart-plan`.
-Some skills carry helper scripts (for example `smart-plan/scripts/check-plan.py`, `smart-implement/scripts/scope-trace.py`, `smart-fix/scripts/scope-trace.py` (an identical copy, so `smart-fix` works installed alone), `smart-fix/scripts/fix-rounds.py` with an identical copy in `smart-qa`, `smart-qa/scripts/check-qa.py`, `smart-interview/scripts/interview.py`); they need Python 3 (and `git` for the scope trace), and each skill falls back to doing the same by hand without it. When copying by hand, copy the whole folder, not only `SKILL.md`.
+`smart-interview`, `smart-spec`, `smart-adr`, `smart-retro`, `smart-research`, `smart-guide` and `smart-pr` are optional: add `--skill smart-interview`, `--skill smart-spec`, `--skill smart-adr`, `--skill smart-retro`, `--skill smart-research`, `--skill smart-guide` or `--skill smart-pr` to the command, or copy the folder the same way. `smart-spec`, `smart-adr` and `smart-pr` each carry their own copy of `ticket-tools.py`, identical to the one in `smart-plan`.
+Some skills carry helper scripts (for example `smart-plan/scripts/check-plan.py`, `smart-implement/scripts/scope-trace.py`, `smart-fix/scripts/scope-trace.py` (an identical copy, so `smart-fix` works installed alone), `smart-fix/scripts/fix-rounds.py` with an identical copy in `smart-qa`, `smart-qa/scripts/check-qa.py`, `smart-interview/scripts/interview.py`, `smart-pr/scripts/pr-tools.py`); they need Python 3 (and `git` for the scope trace and `smart-pr`), and each skill falls back to doing the same by hand without it. When copying by hand, copy the whole folder, not only `SKILL.md`.
 
 Checked on 2026-11-16, with all four skills in the repository: `--list` found `smart-plan`,
 `smart-implement`, `smart-qa` and `smart-fix`, and `--skill <name> ... -a claude-code -y` into an empty
