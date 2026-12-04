@@ -347,7 +347,7 @@ opened in the repository of the push URL, so a fork workflow (push to a fork, re
 
 ## Status and known limits
 
-Version 1.0.1. Tested on 2026-11-19 on one real
+Version 1.1.0. Tested on 2026-11-19 on one real
 feature (a Next.js and Prisma web project: a new public page and a content section with their own CMS,
 split into 3 parts and 19 tasks, each part planned, implemented, reviewed, QA'd and repaired; implement, QA and fix ran on the
 earlier installed copies there) and on a small scratch project that exercised that day's plan,
@@ -355,7 +355,7 @@ implement, QA, fix and `--recheck` loop end to end. Read these before relying on
 
 - **The 1.0.0 additions** (the fix-round limit, ticket naming and the links between skills) were tested with the
   project's checks and with agent sample runs on throwaway projects, not yet by long real use.
-- **`smart-pr` is new and unreleased.** It was tested with its script tests on throwaway repositories, a local bare
+- **The 1.1.0 additions (`smart-pr`, parts 1–3)** were tested with script tests on throwaway repositories, a local bare
   repository and a stand-in `gh`, never against a real GitHub. It sends only to GitHub, and only after your yes for
   each step.
 - **There is no test runner for UI or login flows.** Anything behind a login or on a screen is an

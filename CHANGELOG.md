@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.0 (2026-12-04)
+
 - New optional skill `smart-pr` (`SMARTPLAN-FEAT-PR-001`, part 1 of 4): writes a pull request or merge request
   title and body from the branch's real commits and changes and the QA status of the work. It needs no skill
   outside this package; sending comes in the entry below. Script `smart-pr/scripts/pr-tools.py` (`check`, `qa`, `template`,
