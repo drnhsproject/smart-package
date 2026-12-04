@@ -555,6 +555,109 @@ def test_round_limit():
                   counted + out)
 
 
+def test_smart_pr_offers():
+    import importlib.util
+
+    def load_mod(path, name):
+        spec = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    guide_mod = load_mod(SCRIPT, "guide_state_mod")
+    pr_mod = load_mod(SCRIPT.parents[2] / "smart-pr" / "scripts" / "pr-tools.py", "pr_tools_mod")
+    check("protected list equals pr-tools.py",
+          guide_mod.PROTECTED == pr_mod.PROTECTED and guide_mod.PROTECTED_PREFIX == pr_mod.PROTECTED_PREFIX)
+
+    def git_repo(d, branch="feature/x", bare=None):
+        subprocess.run(["git", "init", "-q", "-b", branch], cwd=d, check=True)
+        subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=d, check=True)
+        subprocess.run(["git", "config", "user.name", "Test"], cwd=d, check=True)
+        Path(d, "a.txt").write_text("1\n")
+        subprocess.run(["git", "add", "a.txt"], cwd=d, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=d, check=True)
+        if bare:
+            subprocess.run(["git", "init", "-q", "--bare"], cwd=bare, check=True)
+            subprocess.run(["git", "remote", "add", "origin", str(bare)], cwd=d, check=True)
+            subprocess.run(["git", "push", "-q", "origin", branch], cwd=d, check=True)
+
+    clean_pass = [QA_LINE.replace("FAIL", "PASS")]
+    follow_ups = [QA_LINE.replace("FAIL", "PASS WITH FOLLOW-UPS"),
+                  f"2026-11-25 10:00 QA-1 LOW OPEN — y · a.py:2 · [[{QA_REPORT}]]"]
+
+    with tempfile.TemporaryDirectory() as s_with, tempfile.TemporaryDirectory() as s_without:
+        skill(s_with, "smart-pr", "---\nname: smart-pr\ndescription: Write a PR.\n---\n")
+
+        with tempfile.TemporaryDirectory() as d:
+            git_repo(d, "feature/x")
+            plan(d, "p1", "DONE", log=clean_pass)
+            rc, out = run("state", "--root", d, "--skills-dir", s_with)
+            check("unpushed commits with smart-pr give /smart-pr",
+                  rc == 0 and nexts(out)[-1] == "NEXT: /smart-pr" and "commit skill" not in out.lower(), out)
+            rc, out = run("state", "--root", d, "--skills-dir", s_without)
+            check("absent smart-pr gives retro and no commit skill",
+                  rc == 0 and nexts(out)[-1] == "NEXT: /smart-retro" and "/smart-pr" not in out and "commit skill" not in out.lower(), out)
+
+        with tempfile.TemporaryDirectory() as d:
+            git_repo(d, "feature/x")
+            plan(d, "p1", "DONE", log=[QA_LINE, f"2026-11-25 10:00 QA-1 HIGH OPEN — x · a.py:1 · [[{QA_REPORT}]]"])
+            rc, out = run("state", "--root", d, "--skills-dir", s_with)
+            check("FAIL never gives /smart-pr", rc == 0 and "/smart-pr" not in out, out)
+
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as bare:
+            git_repo(d, "feature/x", bare=bare)
+            Path(d, "a.txt").write_text("2\n")
+            plan(d, "p1", "DONE", log=clean_pass)
+            rc, out = run("state", "--root", d, "--skills-dir", s_with)
+            check("uncommitted-only keeps retro and adds /smart-pr note",
+                  rc == 0 and nexts(out)[-1] == "NEXT: /smart-retro" and "NOTE:" in out and "/smart-pr" in out and "git" in out and "commit skill" not in out.lower(), out)
+
+        with tempfile.TemporaryDirectory() as d:
+            git_repo(d, "feature/x")
+            plan(d, "p1", "DONE", log=follow_ups)
+            rc, out = run("state", "--root", d, "--skills-dir", s_with)
+            check("follow-ups keep /smart-fix and add /smart-pr note",
+                  rc == 0 and nexts(out)[-1] == f"NEXT: /smart-fix {QA_REPORT} --all" and "NOTE:" in out and "/smart-pr" in out, out)
+            rc, out = run("state", "--root", d, "--skills-dir", s_without)
+            check("follow-ups without smart-pr give no /smart-pr note",
+                  rc == 0 and nexts(out)[-1] == f"NEXT: /smart-fix {QA_REPORT} --all" and "/smart-pr" not in out, out)
+
+        with tempfile.TemporaryDirectory() as d:
+            git_repo(d, "feature/x")
+            plan(d, "p1", "DONE", part="1 of 2", series="s", log=follow_ups)
+            rc, out = run("state", "--root", d, "--skills-dir", s_with)
+            check("REV-1 follow-ups on part 1 of 2 do not add /smart-pr note",
+                  rc == 0 and nexts(out)[-1] == f"NEXT: /smart-fix {QA_REPORT} --all" and "/smart-pr" not in out, out)
+
+        for prot in ("main", "release/1.0"):
+            with tempfile.TemporaryDirectory() as d:
+                git_repo(d, prot)
+                plan(d, "p1", "DONE", log=clean_pass)
+                rc, out = run("state", "--root", d, "--skills-dir", s_with)
+                check(f"protected branch {prot} never names smart-pr",
+                      rc == 0 and "/smart-pr" not in out and nexts(out)[-1] == "NEXT: /smart-retro", out)
+
+        with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as shim:
+            log = Path(shim) / "git.log"
+            fake = Path(shim) / "git"
+            fake.write_text("#!/bin/sh\necho \"$@\" >> " + str(log) + "\ncase \"$*\" in\n  *symbolic-ref*) echo main;;\nesac\nexit 0\n")
+            fake.chmod(0o755)
+            env = dict(os.environ, PATH=f"{shim}{os.pathsep}{os.environ['PATH']}")
+            subprocess.run([sys.executable, "-I", str(SCRIPT), "state", "--root", d, "--skills-dir", s_without],
+                           capture_output=True, text=True, env=env)
+            calls_without = log.read_text().splitlines()
+            log.unlink()
+            subprocess.run([sys.executable, "-I", str(SCRIPT), "state", "--root", d, "--skills-dir", s_with],
+                           capture_output=True, text=True, env=env)
+            calls_prot = log.read_text().splitlines()
+            check("REV-3 absent smart-pr skips symbolic-ref and rev-list",
+                  len(calls_without) == 1 and not any("rev-list" in c or "symbolic-ref" in c for c in calls_without),
+                  str(calls_without))
+            check("REV-3 protected branch skips rev-list",
+                  len(calls_prot) == 2 and not any("rev-list" in c for c in calls_prot),
+                  str(calls_prot))
+
+
 def main():
     test_state_rows()
     test_ordering_and_blocking()
@@ -565,6 +668,7 @@ def main():
     test_qa_report_fixes()
     test_round2_fixes()
     test_round_limit()
+    test_smart_pr_offers()
     if FAILS:
         print("\n".join(FAILS))
         return 1
