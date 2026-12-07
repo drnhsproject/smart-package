@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.2.1 (2026-12-07)
+
+- `skills` (`SMARTPLAN-CHORE-SEC-001`): reword security, credential, and destructive-command phrasing in
+  `smart-implement`, `smart-pr`, and `smart-qa` to mitigate Snyk high-risk scan findings, and extract
+  `_sanitized_env` in `skills/smart-pr/scripts/pr-tools.py`.
+
 ## 1.2.0 (2026-12-07)
 
 - `smart-pr` (`SMARTPLAN-FEAT-PR-001`, part 4 of 4): supports GitLab push and merge request create/update through
