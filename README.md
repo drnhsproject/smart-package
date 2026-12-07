@@ -324,8 +324,7 @@ Flow: Locate → Pre-flight → Confirm → Fix → Prove → Review → Record 
 
 One job: turn a committed branch into a title and body a reviewer can trust, and, on your yes, push it and open the
 pull request. **Pushing and opening the pull request are two separate steps, each with its own yes**, so a push never
-has to come with a pull request. It sends to GitHub only for now, through `gh` signed in; GitLab is not supported
-yet. It never commits, branches, merges or forces a push. The script `pr-tools.py` proves the facts: `check` stops on a protected or base branch, a detached
+has to come with a pull request. It sends to GitHub (through `gh` signed in) and GitLab (through `glab` signed in). It never commits, branches, merges or forces a push. The script `pr-tools.py` proves the facts: `check` stops on a protected or base branch, a detached
 head, nothing ahead of the base, or any uncommitted or new file; `qa` reads the QA status (`PASS`,
 `PASS WITH FOLLOW-UPS`, `FAIL`, `NOT FOUND`) from the log of the plans whose ticket is the branch ticket, and asks
 you which plan when none matches; `check-text` fails a draft that drops a template heading or leaves its section empty, states another QA
@@ -338,11 +337,11 @@ The send steps are four commands, each a plan and a confirm: `plan-push` shows w
 fingerprint, `push` runs only that (no force, no upstream, no tags); `plan-pr` needs the branch on the remote at this
 commit, shows whether it would create or update, the title and body, and a fingerprint; `pr` does only that, and
 with `FAIL` or `NOT FOUND` only when you accept that status. A push URL that shows no host (an `@` in its path),
-several push URLs, another platform, or a `gh` that is missing or signed out give text only and push nothing.
+several push URLs, another platform, or a `gh` or `glab` that is missing or signed out give text only and push nothing.
 
 Limits: the base is read as last fetched. Secrets are found by shape only, and the QA wording check is a
-heuristic. A reworded claim or finding can slip past the script, so read the text before you send it. The pull request is
-opened in the repository of the push URL, so a fork workflow (push to a fork, request to the upstream) is not supported. It works installed alone; without a QA log the status is
+heuristic. A reworded claim or finding can slip past the script, so read the text before you send it. The pull request or merge request is
+opened in the repository of the push URL, so a fork workflow (push to a fork, request to the upstream) is not supported. GitLab (`glab`) support is tested only against a stand-in `glab` (not a real GitLab instance; exact `glab mr list -F json` field names remain unproven). It works installed alone; without a QA log the status is
 `NOT FOUND`. Optional: install it with `--skill smart-pr`.
 
 ## Status and known limits
