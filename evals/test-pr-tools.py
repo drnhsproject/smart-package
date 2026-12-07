@@ -913,7 +913,8 @@ def world(d, url="git@github.com:o/r.git", branch=BRANCH, gh=True, **extra):
     (state / "prs.json").write_text("[]")
     (bin_dir / "ssh").write_text(SSH_STUB)
     (bin_dir / "ssh").chmod(0o755)
-    keep = [p for p in os.environ["PATH"].split(os.pathsep) if not (Path(p) / "gh").exists()]  # no real gh
+    keep = [p for p in os.environ["PATH"].split(os.pathsep)
+            if not (Path(p) / "gh").exists() and not (Path(p) / "glab").exists()]  # no real gh or glab
     if gh:
         (bin_dir / "gh").write_text(GH_STUB.format(py=sys.executable))
         (bin_dir / "gh").chmod(0o755)
@@ -999,7 +1000,7 @@ def test_push_refusals():
 def test_text_only_cases_push_nothing():
     cases = (("an ambiguous URL", dict(url="https://evil.example/@github.com/o/r.git"), {}),
              ("a path with an at sign", dict(url="https://host.example/team/repo@v2.git"), {}),
-             ("another platform", dict(url="git@gitlab.com:o/r.git"), {}),
+             ("another platform", dict(url="git@bitbucket.org:o/r.git"), {}),
              ("an unknown host", dict(url="git@git.example.org:o/r.git"), {}),
              ("a signed-out gh", {}, dict(GH_AUTH="0")), ("no gh", dict(gh=False), {}))
     for name, kw, extra in cases:
@@ -1284,6 +1285,154 @@ def test_r36_honest_docstring_and_timeouts():
 def test_qa1_the_fork_limit_is_documented():
     for name, text in (("README", (ROOT / "README.md").read_text()), ("the skill", skill_text())):
         check(f"{name} says a fork workflow is not supported", re.search(r"fork workflow[^.]*not supported", text) is not None)
+
+
+GLAB_STUB = """#!{py}
+import json, os, sys
+state, args = os.environ["GLAB_STATE"], sys.argv[1:]
+with open(os.path.join(state, "calls.log"), "a") as f:
+    f.write(" ".join(args) + "\\n")
+with open(os.path.join(state, "env.log"), "a") as f:
+    f.write(f"GITLAB_HOST={{os.environ.get('GITLAB_HOST')}} GITLAB_URI={{os.environ.get('GITLAB_URI')}}\\n")
+def mrs():
+    with open(os.path.join(state, "mrs.json")) as f:
+        return json.load(f)
+def save(items):
+    with open(os.path.join(state, "mrs.json"), "w") as f:
+        json.dump(items, f)
+def opt(name):
+    for i, a in enumerate(args):
+        if a == name and i + 1 < len(args):
+            return args[i + 1]
+        if a.startswith(name + "="):
+            return a.split("=", 1)[1]
+if args[:2] == ["auth", "status"]:
+    ok = os.environ.get("GLAB_AUTH", "1") == "1" and opt("--hostname") in os.environ.get("GLAB_HOSTS", "gitlab.com").split(",")
+    sys.exit(0 if ok else 1)
+if args[:2] == ["mr", "list"]:
+    src = opt("--source-branch") or opt("-s")
+    print(json.dumps([m for m in mrs() if m.get("source_branch") == src][:int(opt("--per-page") or 100)]))
+    sys.exit(0)
+if args[:2] == ["mr", "create"]:
+    if os.environ.get("GLAB_FAIL") == "1":
+        print("boom", file=sys.stderr)
+        sys.exit(1)
+    body, n = sys.stdin.read(), len(mrs()) + 1
+    item = {{"iid": n, "web_url": "https://gitlab.com/o/r/-/merge_requests/%d" % n, "title": opt("--title") or opt("-t"),
+             "description": body, "target_branch": opt("--target-branch") or opt("-b"),
+             "draft": "--draft" in args, "source_branch": opt("--source-branch") or opt("-s")}}
+    save(mrs() + [item])
+    print(item["web_url"])
+    sys.exit(0)
+if args[:2] == ["mr", "update"]:
+    if os.environ.get("GLAB_FAIL") == "1":
+        print("boom", file=sys.stderr)
+        sys.exit(1)
+    body, items = sys.stdin.read(), mrs()
+    for item in items:
+        if str(item["iid"]) == args[2]:
+            item["title"], item["description"] = opt("--title") or opt("-t"), body
+    save(items)
+    print("https://gitlab.com/o/r/-/merge_requests/" + args[2])
+    sys.exit(0)
+sys.exit(2)
+"""
+
+
+def gitlab_world(d, url="git@gitlab.com:o/r.git", branch=BRANCH, glab=True, **extra):
+    repo = make_repo(d, branch=branch)
+    git(repo, "remote", "set-url", "origin", url)
+    bin_dir, state = Path(d) / "bin", Path(d) / "glab-state"
+    bin_dir.mkdir()
+    state.mkdir()
+    (state / "mrs.json").write_text("[]")
+    (bin_dir / "ssh").write_text(SSH_STUB)
+    (bin_dir / "ssh").chmod(0o755)
+    keep = [p for p in os.environ["PATH"].split(os.pathsep)
+            if not (Path(p) / "gh").exists() and not (Path(p) / "glab").exists()]
+    if glab:
+        (bin_dir / "glab").write_text(GLAB_STUB.format(py=sys.executable))
+        (bin_dir / "glab").chmod(0o755)
+    env = dict(ENV, PATH=os.pathsep.join([str(bin_dir), *keep]), GLAB_STATE=str(state), BARE=str(Path(d) / "bare.git"),
+               GIT_SSH_COMMAND=str(bin_dir / "ssh"), **extra)
+    return repo, Path(d) / "bare.git", env, state
+
+
+def test_t13_gitlab_plan_push_and_plan_pr():
+    with tempfile.TemporaryDirectory() as d:
+        repo, bare, env, state = gitlab_world(d)
+        rc, out = run_in(env, "plan-push", "--root", repo)
+        check("gitlab plan-push is ready", rc == 0 and "platform: gitlab" in out and "repo: o/r" in out and "READY" in out, out)
+        check("gitlab plan-push only checks auth status", all(c.startswith("auth status") for c in calls(state)), str(calls(state)))
+        subprocess.run(["git", "-C", str(repo), "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}"], env=env, check=True)
+        draft = Path(d) / "draft.md"
+        draft.write_text("GitLab MR title\n\nBody\n\nQA status: NOT FOUND\n")
+        rc, out = run_in(env, "plan-pr", str(draft), "--root", repo)
+        check("gitlab plan-pr shows create", rc == 0 and "action: create" in out and "READY" in out, out)
+        check("gitlab plan-pr makes read calls only", all(c.startswith(("auth status", "mr list")) for c in calls(state)), str(calls(state)))
+        (state / "mrs.json").write_text(json.dumps([{"iid": 7, "web_url": "https://gitlab.com/o/r/-/merge_requests/7",
+                                                     "title": "Old MR", "description": "Old body", "target_branch": "main",
+                                                     "draft": False, "source_branch": BRANCH}]))
+        rc, out = run_in(env, "plan-pr", str(draft), "--root", repo)
+        check("gitlab plan-pr shows update with current title and body",
+              rc == 0 and "action: update !7" in out and "current title (data from the server): Old MR" in out and "Old body" in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        repo, _, env, _ = gitlab_world(d, glab=False)
+        rc, out = run_in(env, "plan-push", "--root", repo)
+        check("missing glab gives TEXT ONLY", rc == 1 and "TEXT ONLY:" in out and "glab is not installed" in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        repo, _, env, _ = gitlab_world(d, GLAB_AUTH="0")
+        rc, out = run_in(env, "plan-push", "--root", repo)
+        check("signed-out glab gives TEXT ONLY", rc == 1 and "TEXT ONLY:" in out and "not signed in" in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        repo, _, env, _ = gitlab_world(d, url="git@gitlab.com:g/sub/r.git")
+        rc, out = run_in(env, "plan-push", "--root", repo)
+        check("gitlab subgroup repo is accepted", rc == 0 and "repo: g/sub/r" in out, out)
+    with tempfile.TemporaryDirectory() as d:
+        repo, _, env, _ = gitlab_world(d, url="git@gitlab.example.com:g/sub/r.git", GLAB_HOSTS="gitlab.example.com")
+        rc, out = run_in(env, "plan-push", "--root", repo)
+        check("custom gitlab host falls back to glab", rc == 0 and "host: gitlab.example.com" in out and "repo: g/sub/r" in out, out)
+
+
+def test_t14_gitlab_push_and_pr():
+    with tempfile.TemporaryDirectory() as d:
+        repo, bare, env, state = gitlab_world(d)
+        rc, out = run_in(env, "plan-push", "--root", repo)
+        fp = print_of(out, "fingerprint")
+        rc, out = run_in(env, "push", "--root", repo, "--confirm", fp)
+        check("gitlab push succeeds without opening MR", rc == 0 and "pushed:" in out, out)
+        check("gitlab push did not call mr create or update", all(c.startswith("auth status") for c in calls(state)), str(calls(state)))
+        check("gitlab branch reached bare repo", tip(bare, f"refs/heads/{BRANCH}") == tip(repo, "HEAD"))
+        draft = Path(d) / "draft.md"
+        draft.write_text("First GitLab MR\n\nBody\n\nQA status: NOT FOUND\n")
+        rc, out = run_in(env, "plan-pr", str(draft), "--root", repo, "--draft")
+        fp = print_of(out, "fingerprint")
+        rc, out = run_in(env, "pr", str(draft), "--root", repo, "--draft", "--confirm", fp, "--accept-qa", "NOT FOUND")
+        check("gitlab pr creates one MR", rc == 0 and "merge request: https://gitlab.com/o/r/-/merge_requests/1" in out, out)
+        draft.write_text("Updated GitLab MR\n\nNew body\n\nQA status: NOT FOUND\n")
+        rc, out = run_in(env, "plan-pr", str(draft), "--root", repo)
+        fp2 = print_of(out, "fingerprint")
+        rc, out = run_in(env, "pr", str(draft), "--root", repo, "--confirm", fp2, "--accept-qa", "NOT FOUND")
+        check("gitlab pr updates the same MR", rc == 0 and "merge request: https://gitlab.com/o/r/-/merge_requests/1" in out, out)
+        items = json.loads((state / "mrs.json").read_text())
+        check("only one MR exists after update", len(items) == 1 and items[0]["title"] == "Updated GitLab MR", str(items))
+        logged = calls(state)
+        check("no merge, approve, close or delete call",
+              not any(any(w in c.split() for w in ("merge", "approve", "close", "delete")) for c in logged), str(logged))
+        seen_env = (state / "env.log").read_text().splitlines()
+        check("GITLAB_HOST and GITLAB_URI never reach glab",
+              seen_env and all(s == "GITLAB_HOST=None GITLAB_URI=None" for s in seen_env), str(seen_env))
+    with tempfile.TemporaryDirectory() as d:
+        repo, bare, env, state = gitlab_world(d)
+        subprocess.run(["git", "-C", str(repo), "push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}"], env=env, check=True)
+        git(repo, "commit", "--amend", "--no-edit", "-m", "diverged")
+        git(repo, "update-ref", "-d", f"refs/remotes/origin/{BRANCH}")
+        rc, out = run_in(env, "plan-push", "--root", repo)
+        fp = print_of(out, "fingerprint")
+        rc, out = run_in(env, "push", "--root", repo, "--confirm", fp)
+        check("rejected gitlab push stops and forces nothing", rc == 1 and "STOP: the push was rejected" in out, out)
+        rc, out = run_in(env, "plan-pr", *pr_args(repo, write(d, "d.md", DRAFT_OK)))
+        check("plan-pr still refuses when remote branch is not up to date", rc == 1 and "STOP: push first" in out, out)
 
 
 def main():

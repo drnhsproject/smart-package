@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The facts smart-pr states, proven by script. Standard library only. Every command is read-only and works on
-local data, except these: `plan-push` and `plan-pr` ask `gh` to read (sign-in, open pull requests), and `push`
+local data, except these: `plan-push` and `plan-pr` ask `gh` or `glab` to read (sign-in, open requests), and `push`
 and `pr` change a remote, each only when the fingerprint of its plan still matches.
 
   pr-tools.py check --root DIR [--base BRANCH]
@@ -13,7 +13,7 @@ and `pr` change a remote, each only when the fingerprint of its plan still match
       `push` runs `git push <remote> HEAD:refs/heads/<branch>` only when the fingerprint still matches: no
       force, no `+`, no upstream, no tags, no submodules, and no pull or rebase after a rejection. It never
       opens or edits a pull request. A push URL whose host cannot be shown, several push URLs, another
-      platform, or a `gh` that is missing or signed out print `TEXT ONLY:` and push nothing. Exit 1 on any
+      platform, or a `gh` or `glab` that is missing or signed out print `TEXT ONLY:` and push nothing. Exit 1 on any
       refusal.
   pr-tools.py plan-pr DRAFT --root DIR [--base BRANCH] [--plan PATH ...] [--template PATH] [--without-template] [--draft]
   pr-tools.py pr DRAFT <the same options> --confirm FINGERPRINT [--accept-qa STATUS]
@@ -772,21 +772,34 @@ def fingerprint_of(parts):
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
 
-def gh_run(args, stdin=None):
-    """(exit code, stdout, stderr) of one `gh` call that cannot prompt; exit code None when `gh` cannot run."""
-    # The host and repository are always in the arguments; GH_HOST and GH_REPO must not move the call elsewhere.
-    env = {k: v for k, v in os.environ.items() if k not in ("GH_HOST", "GH_REPO")}
-    env.update(GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
+def _cli_run(tool, env, args, stdin=None):
+    """(exit code, stdout, stderr) of one non-interactive CLI call; exit code None when it cannot run."""
     feed = {"input": stdin} if stdin is not None else {"stdin": subprocess.DEVNULL}
     try:
-        r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=120, env=env, **feed)
+        r = subprocess.run([tool, *args], capture_output=True, text=True, timeout=120, env=env, **feed)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         return None, "", type(e).__name__
     return r.returncode, r.stdout, r.stderr
 
 
-def owner_repo(url):
-    """`owner/repository` when the URL path is exactly that (and `.git`), else None."""
+def gh_run(args, stdin=None):
+    """(exit code, stdout, stderr) of one `gh` call that cannot prompt; exit code None when `gh` cannot run."""
+    # The host and repository are always in the arguments; GH_HOST and GH_REPO must not move the call elsewhere.
+    env = {k: v for k, v in os.environ.items() if k not in ("GH_HOST", "GH_REPO")}
+    env.update(GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
+    return _cli_run("gh", env, args, stdin=stdin)
+
+
+def glab_run(args, stdin=None):
+    """(exit code, stdout, stderr) of one `glab` call that cannot prompt; exit code None when `glab` cannot run."""
+    # The host and repository are always in the arguments; GITLAB_HOST/URI must not move the call elsewhere.
+    env = {k: v for k, v in os.environ.items() if k not in ("GITLAB_HOST", "GITLAB_URI", "GLAB_HOST")}
+    env.update(NO_PROMPT="1", GLAB_CHECK_UPDATE="false", NO_COLOR="1")
+    return _cli_run("glab", env, args, stdin=stdin)
+
+
+def owner_repo(url, allow_subgroups=False):
+    """`owner/repository` (or `group/.../repository` for GitLab) when the URL path matches (and `.git`), else None."""
     if "://" in url:
         try:
             path = urlsplit(url).path
@@ -798,13 +811,14 @@ def owner_repo(url):
     parts = path.strip("/").split("/")
     if parts:
         parts[-1] = re.sub(r"\.git$", "", parts[-1])
-    ok = len(parts) == 2 and all(re.fullmatch(r"[A-Za-z0-9_.-]+", x) for x in parts)
+    count_ok = len(parts) >= 2 if allow_subgroups else len(parts) == 2
+    ok = count_ok and all(re.fullmatch(r"[A-Za-z0-9_.-]+", x) for x in parts)
     return "/".join(parts) if ok else None
 
 
 def github_destination(facts):
-    """({host, repo}, None) or (None, reason). The destination exists only when it can be shown whole: one push
-    URL with a host and an owner/repo, a platform this part supports, and a `gh` that is installed and signed in."""
+    """({host, repo, platform}, None) or (None, reason). The destination exists only when it can be shown whole:
+    one push URL with a host and repository path, a supported platform, and its CLI (`gh`/`glab`) installed and signed in."""
     urls = facts["urls"]
     if not urls:
         return None, "the remote has no push URL"
@@ -813,20 +827,39 @@ def github_destination(facts):
     url = urls[0]
     if "://" in url and mask(url) == url.split("://", 1)[0] + "://***":
         return None, "the push URL shows no host, so the destination cannot be shown"
-    host, repo = host_of(url), owner_repo(url)
+    platform = facts["platform"]
+    is_gitlab = platform == "gitlab"
+    host, repo = host_of(url), owner_repo(url, allow_subgroups=is_gitlab)
     if not host:
         return None, "the push URL has no host"
-    if not repo:
-        return None, "the push URL path is not exactly owner/repository, so gh and git could name different repositories"
-    if facts["platform"] == "gitlab":
-        return None, "GitLab is not supported yet"
-    code, _, why = gh_run(["auth", "status", "--hostname", host])
-    if code is None:
-        return None, ("gh is not installed" if why == "FileNotFoundError" else
-                      "gh did not answer in time" if why == "TimeoutExpired" else f"gh could not run ({why})")
-    if code != 0:
+    if not is_gitlab:
+        code, _, why = gh_run(["auth", "status", "--hostname", host])
+        if code == 0:
+            if not repo:
+                return None, "the push URL path is not exactly owner/repository, so gh and git could name different repositories"
+            return {"host": host, "repo": repo, "platform": platform}, None
+        if platform == "unknown":
+            gcode, _, _ = glab_run(["auth", "status", "--hostname", host])
+            if gcode == 0:
+                glab_repo = owner_repo(url, allow_subgroups=True)
+                if not glab_repo:
+                    return None, "the push URL path is not group/repository, so glab and git could name different repositories"
+                return {"host": host, "repo": glab_repo, "platform": "gitlab"}, None
+        if not repo:
+            return None, "the push URL path is not exactly owner/repository, so gh and git could name different repositories"
+        if code is None:
+            return None, ("gh is not installed" if why == "FileNotFoundError" else
+                          "gh did not answer in time" if why == "TimeoutExpired" else f"gh could not run ({why})")
         return None, f"gh is not signed in for {host}"
-    return {"host": host, "repo": repo}, None
+    if not repo:
+        return None, "the push URL path is not group/repository, so glab and git could name different repositories"
+    code, _, why = glab_run(["auth", "status", "--hostname", host])
+    if code is None:
+        return None, ("glab is not installed" if why == "FileNotFoundError" else
+                      "glab did not answer in time" if why == "TimeoutExpired" else f"glab could not run ({why})")
+    if code != 0:
+        return None, f"glab is not signed in for {host}"
+    return {"host": host, "repo": repo, "platform": "gitlab"}, None
 
 
 def text_only(facts, reason):
@@ -935,11 +968,16 @@ def pr_plan(a):
     dest, why = github_destination(facts)
     if why:
         return 1, text_only(facts, why), None
+    platform = dest["platform"]
+    is_gitlab = platform == "gitlab"
+    kind = "merge request" if is_gitlab else "pull request"
+    tool = "glab" if is_gitlab else "gh"
+    prefix = "!" if is_gitlab else "#"
     remote, branch = facts["remote"], facts["branch"]
     state, tip = remote_state(root, remote, branch)
     head = line(root, "rev-parse", "HEAD")
     if state != "up to date":
-        return 1, ["step: pull request"] + facts["out"] + [
+        return 1, [f"step: {kind}"] + facts["out"] + [
             f"STOP: push first: the remote branch is {state}, not at this commit (as last fetched)"], None
     try:
         draft = Path(a.draft_file).read_text(encoding="utf-8-sig")
@@ -947,32 +985,43 @@ def pr_plan(a):
         die(f"{a.draft_file}: cannot read the draft ({type(e).__name__})")
     fails, work, title, body = text_check(root, draft, a.plan or [], a.template, a.without_template)
     if fails:
-        return 1, ["step: pull request"] + [f"FAIL {clean(f)}" for f in fails], None
+        return 1, [f"step: {kind}"] + [f"FAIL {clean(f)}" for f in fails], None
     title, body = title.strip(), body.strip("\n")
     repo_arg = f"{dest['host']}/{dest['repo']}"
-    code, listed, _ = gh_run(["pr", "list", "-R", repo_arg, f"--head={branch}", "--state=open", "--limit", str(LIST_LIMIT),
-                              "--json", PR_FIELDS])
+    if is_gitlab:
+        code, listed, _ = glab_run(["mr", "list", "-R", repo_arg, "--source-branch", branch,
+                                    "--per-page", str(LIST_LIMIT), "-F", "json"])
+    else:
+        code, listed, _ = gh_run(["pr", "list", "-R", repo_arg, f"--head={branch}", "--state=open", "--limit", str(LIST_LIMIT),
+                                  "--json", PR_FIELDS])
     try:
         items = json.loads(listed) if code == 0 else None
     except ValueError:
         items = None
     if not isinstance(items, list):
-        return 1, ["step: pull request"] + facts["out"] + ["STOP: gh could not list the open pull requests"], None
-    if len(items) >= LIST_LIMIT:  # a full page may hide ours behind pull requests from forks with the same branch name
-        return 1, ["step: pull request"] + facts["out"] + [
-            f"STOP: gh returned {len(items)} open pull requests for this branch name; the list may be cut"], None
-    mine = [x for x in items if isinstance(x, dict) and x.get("isCrossRepository") is False and isinstance(x.get("number"), int)]
+        return 1, [f"step: {kind}"] + facts["out"] + [f"STOP: {tool} could not list the open {kind}s"], None
+    if len(items) >= LIST_LIMIT:  # a full page may hide ours behind requests from forks with the same branch name
+        return 1, [f"step: {kind}"] + facts["out"] + [
+            f"STOP: {tool} returned {len(items)} open {kind}s for this branch name; the list may be cut"], None
+    if is_gitlab:
+        mine = [{"number": x["iid"], "title": x.get("title", ""), "body": x.get("description", ""),
+                 "baseRefName": x.get("target_branch", "")}
+                for x in items if isinstance(x, dict) and isinstance(x.get("iid"), int)
+                and (x.get("source_project_id") is None or x.get("target_project_id") is None
+                     or x.get("source_project_id") == x.get("target_project_id"))]
+    else:
+        mine = [x for x in items if isinstance(x, dict) and x.get("isCrossRepository") is False and isinstance(x.get("number"), int)]
     if len(mine) > 1:
-        return 1, ["step: pull request"] + facts["out"] + [
-            f"STOP: {len(mine)} open pull requests come from this branch; close or merge extra ones yourself"], None
+        return 1, [f"step: {kind}"] + facts["out"] + [
+            f"STOP: {len(mine)} open {kind}s come from this branch; close or merge extra ones yourself"], None
     existing = mine[0] if mine else None
     base = facts["base"]
-    lines = ["step: pull request"] + facts["out"] + [f"host: {clean(dest['host'])}", f"repo: {clean(dest['repo'])}",
-                                                     f"remote branch: up to date (as last fetched)", f"QA status: {work['status']}"]
+    lines = [f"step: {kind}"] + facts["out"] + [f"host: {clean(dest['host'])}", f"repo: {clean(dest['repo'])}",
+                                                "remote branch: up to date (as last fetched)", f"QA status: {work['status']}"]
     if existing:
-        lines.append(f"action: update #{existing['number']}")
+        lines.append(f"action: update {prefix}{existing['number']}")
         if existing.get("baseRefName") != base:
-            lines.append(f"note: this pull request targets {clean(str(existing.get('baseRefName')))}, not {clean(base)}; "
+            lines.append(f"note: this {kind} targets {clean(str(existing.get('baseRefName')))}, not {clean(base)}; "
                          "its base and draft state are not changed")
     else:
         lines.append("action: create")
@@ -985,8 +1034,8 @@ def pr_plan(a):
     kept = {k: existing.get(k) for k in ("number", "title", "body", "baseRefName")} if existing else None
     fp = fingerprint_of({"step": "pr", "remote": remote, "urls": facts["urls"], "branch": branch, "head": head, "base": base,
                          "title": title, "body": body, "draft": bool(a.draft), "qa": work["status"], "existing": kept})
-    ctx = {"root": root, "repo_arg": repo_arg, "branch": branch, "base": base, "title": title, "body": body,
-           "existing": existing, "qa": work["status"], "fp": fp, "urls": facts["urls"]}
+    ctx = {"root": root, "repo_arg": repo_arg, "platform": platform, "branch": branch, "base": base, "title": title,
+           "body": body, "existing": existing, "qa": work["status"], "fp": fp, "urls": facts["urls"]}
     return 0, lines + ["READY", f"fingerprint: {fp}"], ctx
 
 
@@ -1008,22 +1057,35 @@ def cmd_pr(a):
         print(f"STOP: the QA status is {ctx['qa']}; ask the user and, on a yes, pass --accept-qa '{ctx['qa']}'")
         return 1
     existing = ctx["existing"]
-    if existing:
-        args = ["pr", "edit", str(existing["number"]), "-R", ctx["repo_arg"], f"--title={ctx['title']}", "--body-file", "-"]
+    is_gitlab = ctx["platform"] == "gitlab"
+    kind = "merge request" if is_gitlab else "pull request"
+    tool = "glab" if is_gitlab else "gh"
+    runner = glab_run if is_gitlab else gh_run
+    if is_gitlab:
+        if existing:
+            args = ["mr", "update", str(existing["number"]), "-R", ctx["repo_arg"],
+                    f"--title={ctx['title']}", "--description-file", "-", "--yes"]
+        else:
+            args = ["mr", "create", "-R", ctx["repo_arg"], "--source-branch", ctx["branch"],
+                    "--target-branch", ctx["base"], f"--title={ctx['title']}",
+                    "--description-file", "-", "--yes"] + (["--draft"] if a.draft else [])
     else:
-        args = ["pr", "create", "-R", ctx["repo_arg"], f"--head={ctx['branch']}", f"--base={ctx['base']}",
-                f"--title={ctx['title']}", "--body-file", "-"] + (["--draft"] if a.draft else [])
-    code, out, err = gh_run(args, stdin=ctx["body"] + "\n")
+        if existing:
+            args = ["pr", "edit", str(existing["number"]), "-R", ctx["repo_arg"], f"--title={ctx['title']}", "--body-file", "-"]
+        else:
+            args = ["pr", "create", "-R", ctx["repo_arg"], f"--head={ctx['branch']}", f"--base={ctx['base']}",
+                    f"--title={ctx['title']}", "--body-file", "-"] + (["--draft"] if a.draft else [])
+    code, out, err = runner(args, stdin=ctx["body"] + "\n")
     if code is None:  # no answer: the request may have gone through
-        print(f"STOP: gh did not answer or could not run ({err}); the pull request may exist or be changed. "
+        print(f"STOP: {tool} did not answer or could not run ({err}); the {kind} may exist or be changed. "
               "Run plan-pr again to see the state")
         return 1
     if code != 0:
-        print("STOP: gh could not " + ("update" if existing else "create") + " the pull request; nothing was merged or closed")
+        print(f"STOP: {tool} could not " + ("update" if existing else "create") + f" the {kind}; nothing was merged or closed")
         print("\n".join(f"  {ln}" for ln in clean_text(scrub(err, ctx["urls"])).strip().splitlines()[-6:]))
         return 1
     links = [ln.strip() for ln in out.splitlines() if re.fullmatch(r"https://\S+", ln.strip())]
-    print(f"pull request: {clean(links[-1]) if links else '(gh printed no link)'}")
+    print(f"{kind}: {clean(links[-1]) if links else f'({tool} printed no link)'}")
     return 0
 
 
