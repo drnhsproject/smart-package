@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.0 (2026-12-07)
+
 - `smart-pr` (`SMARTPLAN-FEAT-PR-001`, part 4 of 4): supports GitLab push and merge request create/update through
   `glab` (`glab auth status`, `glab mr list`, `glab mr create`, `glab mr update`) with the same refusals and
   two-step approval as GitHub. Tested against a local bare repository and a stand-in `glab`, not a real GitLab
