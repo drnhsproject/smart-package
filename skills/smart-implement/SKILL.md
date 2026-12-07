@@ -45,7 +45,7 @@ you resume from the plan file when the user says "continue".
 - If the code no longer matches the plan, or a task cannot be done as written, STOP at that
   task, log it, and tell the user. Do not improvise a different design. A changed design goes
   back to `smart-plan` as a revision.
-- Never run destructive commands (database reset or wipe, dropping tables, `rm -rf` on data
+- Never run destructive commands (database reset or wipe, dropping tables, recursive deletion on data
   folders, `git reset --hard`, `git clean`, force-push, deleting containers that hold data)
   unless the user approves that exact command in the current message, even if a task seems
   to call for it. Offer a non-destructive route first.
@@ -338,7 +338,7 @@ vendor's model, a typo) is not guessed at, so STOP and tell the user it is not a
 reviewer, and offer the default reviewer. Log the tier used in the review header. Give it: the plan path, the list of changed files, the pre-run copies directory,
 and these instructions: read-only, never edit; three passes over the changed files only, for
 **bugs** (logic errors, unhandled cases, regressions against the plan's Accept criteria),
-**security** (injection, secrets, unsafe input handling, auth gaps, data exposure), and
+**security** (untrusted-input execution, secrets, unsafe input handling, auth gaps, data exposure), and
 **performance** (needless loops, repeated queries, heavy work on a hot path), plus a fourth
 pass for **rules**, only when Step 2 logged rule files: give it those paths and have it check the
 changed code against them, citing the rule file and section for each finding. Severity follows the
@@ -436,7 +436,7 @@ Stop and ask, show the file and the evidence, offer the listed options, and save
 state in the plan's Execution log first.
 
 1. **Secrets or destructive scope.** Added lines with credentials (private keys, bearer
-   tokens, `password|secret|api[_-]?key` with a value), or a task that needs a destructive
+   tokens, hard-coded passwords, secrets, or API keys), or a task that needs a destructive
    command from the Hard rules. Options: move the value to the environment and re-run /
    replace with a placeholder / take a backup and ask for explicit approval / cancel. Never
    continue past a secret.
