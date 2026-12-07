@@ -782,19 +782,26 @@ def _cli_run(tool, env, args, stdin=None):
     return r.returncode, r.stdout, r.stderr
 
 
+def _sanitized_env(blocked, **overrides):
+    """Copy process environment without host/repo override variables, applying fixed CLI flags."""
+    env = os.environ.copy()
+    for key in blocked:
+        env.pop(key, None)
+    env.update(overrides)
+    return env
+
+
 def gh_run(args, stdin=None):
     """(exit code, stdout, stderr) of one `gh` call that cannot prompt; exit code None when `gh` cannot run."""
     # The host and repository are always in the arguments; GH_HOST and GH_REPO must not move the call elsewhere.
-    env = {k: v for k, v in os.environ.items() if k not in ("GH_HOST", "GH_REPO")}
-    env.update(GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
+    env = _sanitized_env(("GH_HOST", "GH_REPO"), GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
     return _cli_run("gh", env, args, stdin=stdin)
 
 
 def glab_run(args, stdin=None):
     """(exit code, stdout, stderr) of one `glab` call that cannot prompt; exit code None when `glab` cannot run."""
     # The host and repository are always in the arguments; GITLAB_HOST/URI must not move the call elsewhere.
-    env = {k: v for k, v in os.environ.items() if k not in ("GITLAB_HOST", "GITLAB_URI", "GLAB_HOST")}
-    env.update(NO_PROMPT="1", GLAB_CHECK_UPDATE="false", NO_COLOR="1")
+    env = _sanitized_env(("GITLAB_HOST", "GITLAB_URI", "GLAB_HOST"), NO_PROMPT="1", GLAB_CHECK_UPDATE="false", NO_COLOR="1")
     return _cli_run("glab", env, args, stdin=stdin)
 
 

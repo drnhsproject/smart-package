@@ -130,7 +130,7 @@ characters, in the style of the project's commit subjects), then the body.
   the unverified findings as counts by severity, the QA date, and the commits made after it. Nowhere else, in
   the title or the body, say that QA passed or failed.
 - No HTML comment (`<!-- -->`): remove the guidance comments of a template.
-- Never describe a finding: no summary, file, line, reproduction or exploit detail.
+- Never describe a finding: no summary, file, line, reproduction or abuse-case detail.
 - No secret, no `[[wikilink]]`, no link or path to a note under `.agents/` or `handoffs/` that is not committed.
 - Describe only what the commits and changes show. Size the text to the change.
 
