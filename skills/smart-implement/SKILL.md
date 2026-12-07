@@ -260,7 +260,9 @@ and tell the user what is needed. Do not skip ahead to tasks that depend on it.
 ## Step 5 — Scope trace (after the last task)
 
 Prove that the change is the plan and nothing else. Walk every hunk of the change
-(`git diff -U0` against the state before the run, plus every untracked file) both ways:
+(`git diff -U0` against the state before the run, plus every untracked file) both ways,
+excluding environment and credential files (`.env*`, key files, token stores) and inspecting
+only file names and line numbers when no Python script is used:
 
 - `.agents/` (the plan, the log, the review report) is bookkeeping, not part of the change:
   leave it out of the walk.
@@ -435,11 +437,11 @@ nothing. Never start a second skill after the first without the user's next repl
 Stop and ask, show the file and the evidence, offer the listed options, and save the current
 state in the plan's Execution log first.
 
-1. **Secrets or destructive scope.** Added lines with credentials (private keys, bearer
-   tokens, hard-coded passwords, secrets, or API keys), or a task that needs a destructive
-   command from the Hard rules. Options: move the value to the environment and re-run /
-   replace with a placeholder / take a backup and ask for explicit approval / cancel. Never
-   continue past a secret.
+1. **Secrets or destructive scope.** Added lines that appear to introduce hardcoded credentials
+   or sensitive values (flagged by file and line or scanner, never read into chat or logs),
+   or a task that needs a destructive command from the Hard rules. Options: move the value to
+   the environment and re-run / replace with a placeholder / take a backup and ask for
+   explicit approval / cancel. Never continue past a secret.
 2. **Review finding CRITICAL or HIGH**, or a finding open after the fix round. Record it in
    the log and the review report first. Options: fix
    (the 1 round) / continue with the deviation recorded as `accepted` / cancel.
