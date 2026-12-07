@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `skills` (`SMARTPLAN-CHORE-SEC-002`): follow-up Snyk `W007` mitigation in `smart-fix`, `smart-implement`, and
+  `smart-qa` (replace `rm -rf` and credential-read phrasing in `smart-fix`, exclude credential files from
+  non-Python diff checks in `smart-implement`, and clarify subprocess `$QA_SESSION_COOKIE` expansion in
+  `smart-qa`). Local `snyk-agent-scan` blocked by daily public quota `[X007]`; pending owner verification.
+
 ## 1.2.1 (2026-12-07)
 
 - `skills` (`SMARTPLAN-CHORE-SEC-001`): reword security, credential, and destructive-command phrasing in

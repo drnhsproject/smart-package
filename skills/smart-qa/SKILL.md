@@ -163,8 +163,9 @@ Most fixes sit behind a login, and a QA that cannot log in cannot test them. Dec
    (`.env*`, key or token files), and never copy its values or a seeded password into the chat, a command, the
    report or a log. A check that would need you to read such a value is logged `not run — no session`.
 2. **A session from the user** — ask once, in one line, before Step 4 starts (not afterwards): "Set `QA_SESSION_COOKIE` (name=value) in
-   your shell, or tell me to skip." Read it from the environment only; do not echo it, log it,
-   or put it in the report. Use it only against the target the user named.
+   your shell, or tell me to skip." Reference `$QA_SESSION_COOKIE` directly in the test command so the
+   shell expands it inside the subprocess without the agent reading, echoing, logging, or reporting its
+   value. Use it only against the target the user named.
 3. **Neither** — every check that needs a session is logged `not run — no session`, and the
    verdict cannot be a plain `PASS` (Step 8).
 
