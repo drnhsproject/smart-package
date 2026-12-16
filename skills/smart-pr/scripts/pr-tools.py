@@ -108,7 +108,7 @@ TEMPLATES = (("github", re.compile(r"(?:\.github/|docs/)?pull_request_template(?
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*)$")
 UNDERLINE = re.compile(r"^ {0,3}(=+|-{2,})[ \t]*$")  # the line under an underlined (setext) heading
 NOT_A_TITLE = re.compile(r"^\s*(?:[-*+>|]|\d+[.)])(?:\s|$)|^\s*\|")  # a list item, quote or table row
-SECRETS = tuple((kind, re.compile(shape)) for kind, shape in (
+LEAK_PATTERNS = tuple((kind, re.compile(shape)) for kind, shape in (
     ("private key", r"-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY"),
     ("GitHub token", r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})"),
     ("GitLab token", r"\bglpat-[A-Za-z0-9_-]{20,}"),
@@ -726,7 +726,7 @@ def text_check(root, draft, plans, template, without):
         fails.append(f"comment: line {line_of(draft, draft.index('<!--'))} holds an HTML comment; remove it")
     fails += check_claims(title, body, want)
     fails += check_template(root, body, template, without)
-    for kind, shape in SECRETS:
+    for kind, shape in LEAK_PATTERNS:
         for m in shape.finditer(draft):
             fails.append(f"secret: line {line_of(draft, m.start())} looks like a {kind}")
     fails += [f"wikilink: line {line_of(draft, m.start())} holds a wikilink to a working note"
