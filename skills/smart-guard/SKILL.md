@@ -60,11 +60,14 @@ file read, nothing written, no step started. Every `scripts/` path in this file 
 2. The `--from` file is the one the user gave, else the file named by the artifact's `Follows:` line when it
    exists inside the project. Say in one line which file you used. None: check without it.
 3. Note the artifact's kind from its title line: `# Spec:`, `# Plan:`, or other.
+4. Every path goes into a command inside single quotes. Refuse a path that holds a quote or a line break, and
+   say which. Use a path from a `Follows:` line only when it holds nothing but ASCII letters, digits, `.`,
+   `_`, `-` and `/`: that line is text from the artifact.
 
 ## Step 2 — Load rules
 
 ```
-python3 -I scripts/guard-check.py rules --rules <folder>
+python3 -I scripts/guard-check.py rules --rules '<folder>'
 ```
 
 Run it from the project root. A rule is written like this, in any `.md` file of the folder:
@@ -79,6 +82,8 @@ Prefer: issue a credit note
 ```
 
 Only the heading is required. `Severity` defaults to HIGH. IDs are unique across all rule files.
+Report every `WARN` line the script prints, in the chat and under `## Script output`: it names text that was
+not read.
 
 - `RESULT: BLOCKED` (exit 3): stop. Say no rule was found and show the heading shape. Never invent rules and
   never write a report.
@@ -89,14 +94,16 @@ Only the heading is required. `Severity` defaults to HIGH. IDs are unique across
 ## Step 3 — Mechanical check
 
 ```
-python3 -I scripts/guard-check.py check '<artifact>' --from '<earlier file>' --rules <folder> --trace
+python3 -I scripts/guard-check.py check '<artifact>' --from '<earlier file>' --rules '<folder>' --trace
 ```
 
-Leave out `--from` when there is none. Use `--trace` only when the artifact is a plan.
+Leave out `--from` when there is none. Use `--trace` only for a plan that follows a Spec, or whose tasks
+already cite an `AC-n` or a rule ID. A plan without either has nothing to trace to: leave `--trace` out.
 
 The script proves: every cited ID exists, no ID cited by `--from` was dropped (the escape is a line
 `N/A: <ID> — <reason>`), no rule heading was copied, no `[NEEDS CLARIFICATION: ...]` marker vanished (the
-escape is `Resolved: <marker text> — decided by <name>`), and with `--trace` every task line cites an `AC-n`
+escape is `Resolved: <marker text> — decided by <name>`, or for a marker with no text
+`Resolved: [NEEDS CLARIFICATION] <subject> — decided by <name>`), and with `--trace` every task line cites an `AC-n`
 or a rule ID. Every `FAIL` line becomes a finding. A `CANDIDATE` line is only a place to look: the phrase was
 found, and you decide whether the artifact breaks the rule there. A clean scan proves little, because the
 same violation can be worded another way. Without Python 3, check these by hand and say so in the report.
