@@ -137,5 +137,40 @@ got = m.check("## Findings\nsee below\n## Checks not run\n")
 if got != ["bad finding heading: 'see below'"]:
     fails.append(f"QA-5 other prose keeps its message: {got}")
 
+# SMARTPLAN-FEAT-QA-001-T2: optional ## Rules check table
+RULES_OK = (
+    GOOD
+    + "\n## Rules check\n"
+    + "| Rule | Verdict | Evidence |\n"
+    + "|---|---|---|\n"
+    + "| AR-001 | MET | `src/Payment/Module.cs:12` separate module registered |\n"
+    + "| BC-003 | VIOLATED | src/Sales/Order.cs:40 mutates invoice directly |\n"
+    + "| AR-002 | N/A | no new module added |\n"
+    + "| BC-004 | NOT TESTED | no session cookie |\n"
+)
+expect("rules check valid", RULES_OK, False)
+expect("rules check pipe in evidence",
+       RULES_OK.replace("no session cookie", "skipped | no session"), False)
+expect("rules check MET without location",
+       RULES_OK.replace("`src/Payment/Module.cs:12` separate module registered", "separate module registered"), True)
+expect("rules check VIOLATED without location",
+       RULES_OK.replace("src/Sales/Order.cs:40 mutates invoice directly", "mutates invoice directly"), True)
+expect("rules check invalid verdict",
+       RULES_OK.replace("| AR-001 | MET |", "| AR-001 | PASS |"), True)
+expect("rules check invalid rule id",
+       RULES_OK.replace("| AR-001 |", "| RULE-1 |"), True)
+expect("rules check duplicate rule id",
+       RULES_OK + "| AR-001 | N/A | duplicate row |\n", True)
+expect("rules check empty evidence",
+       RULES_OK.replace("| AR-002 | N/A | no new module added |", "| AR-002 | N/A |  |"), True)
+expect("rules check empty table",
+       GOOD + "\n## Rules check\n| Rule | Verdict | Evidence |\n|---|---|---|\n", True)
+expect("rules check prose only",
+       GOOD + "\n## Rules check\nAll rules look fine.\n", True)
+expect("rules check NOT TESTED (quick)",
+       RULES_OK.replace("| BC-004 | NOT TESTED |", "| BC-004 | NOT TESTED (quick) |"), False)
+expect("rules check validated even when Findings is None",
+       "## Findings\nNone.\n\n## Rules check\n| Rule | Verdict | Evidence |\n|---|---|---|\n| AR-001 | MET | no location |\n", True)
+
 print("\n".join(fails) or "OK all check-qa tests passed")
 sys.exit(1 if fails else 0)
