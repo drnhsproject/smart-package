@@ -82,7 +82,7 @@ one. It prints the remote, the push URL, the platform, the branch, the base and 
 - `OK`: continue. The base is read as last fetched: say so when you show the result.
 
 Without Python 3, check by hand with read-only `git status --porcelain -uall`, `git branch --show-current`,
-`git remote -v` and `git log`. Stop for the same reasons: a detached head; `main`, `master`, `develop`,
+`git remote` and `git log`. Stop for the same reasons: a detached head; `main`, `master`, `develop`,
 `staging`, `production`, `release/*` or the base branch; no commit ahead; any uncommitted or new file. Say in one
 line that nothing was checked by script.
 
