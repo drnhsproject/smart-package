@@ -1,5 +1,19 @@
 # Catatan Perbaikan
 
+### Fix #11 — smart-guide terus menyarankan langkah yang sudah selesai
+
+| Kolom | Isi |
+|---|---|
+| Tanggal | 2026-12-16 |
+| File | `skills/smart-guide/scripts/guide-state.py`, `skills/smart-guide/SKILL.md`, `skills/smart-qa/SKILL.md`, `skills/smart-fix/SKILL.md`, `skills/smart-retro/SKILL.md` |
+| Masalah | `/smart-pr` disarankan untuk plan yang sudah di `main`, `/smart-plan` untuk temuan yang ditunda, dan `/smart-retro` setelah pelajaran dicatat. |
+| Akar | Saran hanya melihat branch dan umur berkas; tidak ada catatan di disk bahwa plan sudah ditutup, milik branch lain, atau sudah dicatat. |
+| Fix | Baris `CLOSED: <reason>` menutup plan; `/smart-pr` mengikuti tiket di nama branch; `/smart-retro` berhenti bila tiket ada di `CHANGELOG_FIXES.md` atau `handoffs/`. |
+| Verifikasi | 11 berkas tes OK; QA 2 putaran fix (QA-1 sampai QA-4), recheck PASS. `check-reply-style.py` 3 FAIL di proyek tetangga, sama seperti sebelumnya. |
+| Pelajaran | Menebak tiket dari bentuk teks salah dua arah: tiket tanpa plan terlewat (QA-1), lalu `http-test-404` terbaca tiket (QA-4). Cocokkan awalannya dengan tiket plan yang ada. |
+| Log Keyword | SMARTPLAN-FIX-GUIDE-001, smart-guide, `CLOSED:`, `branch_tickets`, `KIND_TICKET` |
+| Deploy | BELUM DIRILIS: salinan di `~/.claude/skills/` berubah setelah instal ulang. |
+
 ### Fix #10 — smart-qa bisa membuka berkas kredensial saat menyiapkan sesi uji (audit W007)
 
 | Kolom | Isi |

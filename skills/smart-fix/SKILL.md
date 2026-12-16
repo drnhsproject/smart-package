@@ -110,12 +110,14 @@ choose. Then stop and wait:
 Next step:
 1. Fix by hand — the report keeps each finding's `Fix steps:`
 2. Plan the work — `/smart-plan` with `Follows:` the plan
-3. Accept the open findings — nothing is changed
+3. Accept the open findings — closes the plan
 4. Save a handoff note — `/smart-retro` (only when smart-retro is installed)
 ```
 
 A skill is installed when it is listed as available, or `../<skill>/SKILL.md` exists next to this skill's folder.
 Show an option for another skill only then. Nothing runs before the user answers, and no reply here starts a fix.
+Option 3 appends one line to the plan's `## Execution log`, `YYYY-MM-DD HH:MM CLOSED: <reason, naming the accepted
+IDs>`, so `/smart-guide` stops asking for this plan. With no plan in the project, nothing is written.
 
 ## Step 1b — Pre-flight (before the first edit)
 

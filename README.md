@@ -235,7 +235,9 @@ plan goes to `/smart-implement`; a done plan with no QA line goes to `/smart-qa`
 `/smart-fix` (with `--all` when only MEDIUM or LOW remain) until the plan has used its 2 fix rounds, after
 which no further fix is recommended; fixed but unverified findings go to
 `/smart-qa --recheck`; a deferred finding goes to `/smart-plan`; clean QA goes to the next part, or to `/smart-retro`; a proposed ADR is reviewed. A part
-whose predecessor is unfinished, or still needs a fix or a recheck, is not recommended. Its second subcommand,
+whose predecessor is unfinished, or still needs a fix or a recheck, is not recommended. A
+`YYYY-MM-DD HH:MM CLOSED: <reason>` line in a plan's log settles it until new work or QA is logged, `/smart-pr` is offered only to the plan whose
+ticket the branch names (to any plan when the branch names no ticket), and `/smart-retro` stops once the ticket is in `CHANGELOG_FIXES.md` or `handoffs/`. Its second subcommand,
 `skills`, lists the installed skills with the first sentence of each description, so a new skill appears
 without editing the guide. It names the command and never runs it. Optional: install it with
 `--skill smart-guide`.

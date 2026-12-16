@@ -16,6 +16,11 @@
   non-Python diff checks in `smart-implement`, and clarify subprocess `$QA_SESSION_COOKIE` expansion in
   `smart-qa`). Local `snyk-agent-scan` blocked by daily public quota `[X007]`; pending owner verification.
 
+- `smart-guide`, `smart-qa`, `smart-fix`, `smart-retro` (`SMARTPLAN-FIX-GUIDE-001`): the guide stops suggesting settled steps. A
+  `CLOSED: <reason>` log line settles a plan (written by limit-menu option 3 or by hand), `/smart-pr` follows the
+  ticket in the branch name (any plan when the branch names no ticket), and `/smart-retro` is skipped once the
+  ticket is recorded. `smart-retro` now writes the ticket in its entry or handoff.
+
 ## 1.2.1 (2026-12-07)
 
 - `skills` (`SMARTPLAN-CHORE-SEC-001`): reword security, credential, and destructive-command phrasing in
