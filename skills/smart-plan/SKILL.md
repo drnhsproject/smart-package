@@ -83,6 +83,7 @@ Look for these, in order, and remember what exists. Everything later is conditio
 |---|---|---|
 | `AGENTS.md`, `CLAUDE.md`, `.agents/AGENTS.md` | read it (it is the project's own rule index) | continue |
 | Rules folder (`.agents/rules/`, `docs/rules/`, `CONTRIBUTING.md`) | read only the rules the plan depends on | infer conventions from neighbouring code |
+| Rule files with IDs (`.agents/rules/*.md`) | list them with `grep -rE '(^|[^#])##[[:space:]]+[A-Z0-9]{2,6}-[0-9]{3}' .agents/rules/`; cite by ID every one the plan must obey | skip, say nothing |
 | Knowledge graph (`graphify-out/graph.json` + `graphify` command) | use it first in Step 2 | use `grep` and targeted reads |
 | Code summaries (`.agents/code-analysis/`, `docs/architecture*`) | read the index, not the large files | skip |
 | Change history (`CHANGELOG_FIXES.md`, `CHANGELOG.md`) | grep only, never read whole | `git log` |
@@ -217,6 +218,13 @@ performance, testing, UI and design, workflow conventions. Cite each rule the pl
 (file + section) and make sure you actually read it in this run. If the best plan conflicts
 with a rule, say so explicitly and name the project's exception process if it has one.
 No rule folder: say "no written rules found" and follow the conventions visible in the code.
+A rule that has an ID is cited by it: its `Rules applied` line begins with the ID. Never copy the rule's text.
+Every ID under the Spec's `## Rules` is either cited in the plan or waived there on its own line,
+`N/A: <ID> — <reason>`. In a split plan every part does this; for a rule another part carries, the reason is
+`covered by part <n>`.
+A `[NEEDS CLARIFICATION: …]` marker in the Spec or the request, and every `Needs a human decision` line that
+`smart-interview` returns, is copied unchanged into `Open questions`,
+with no recommended answer; neither you nor an interview may assume it away (`--authority` in `smart-interview`).
 
 ## Step 3b — Grill (interview until the plan is solid)
 
@@ -265,7 +273,7 @@ Each answer becomes a line under `## Key decisions` (decision → rationale, `us
   the user sees the whole scope, under these rules, which keep the parts from contradicting
   each other:
   - Each part is a normal plan with `Part: n of m · Series: <kebab-name>` in its header (the
-    same `Series` and `Ticket` in every part), `Follows:` the previous part (part 1 has none),
+    same `Series` and `Ticket` in every part), `Follows:` the previous part (part 1: the Spec when there is one, else none),
     one usable outcome that leaves the product working on its own, a `Not in this part` line
     under Context naming what the next parts take, and its own Verification. No parent or
     tracking file: the series is found by `grep -l 'Series: <name>'` over the plans folder.
@@ -374,7 +382,7 @@ Follows: <optional prior plan> · Sibling: <optional parallel plan> · Part: <n 
                       `- [ ] <TICKET>-T<n> <what> — <file(s)> · Accept: <criterion> · Verify: <command the agent can run> · Test: <test file or name — what fails on the old code | none — reason> · Owner-verify: <check only the owner can do> · BLOCKED_BY: <TICKET>-T<m>`
                       (with `Ticket: none`, ids are plain `T<n>`; `Test:` is required, `Owner-verify` is optional)
 ## Reused code      — existing functions/hooks/utils with paths
-## Rules applied    — rule file + section
+## Rules applied    — rule file + section; a rule with an ID: the line begins with the ID
 ## Risks & trade-offs — including the premortem line
 ## Verification     — the project's real lint / typecheck / test commands, plus any manual check
 ## Open questions   — only if something still needs the user's decision
@@ -457,6 +465,8 @@ Add one extra menu line only when it applies and its skill is installed (listed 
 followed; `3. Record a decision: /smart-adr <decision>` when a Key decision is costly to undo, not
 obvious from the code, and a real trade-off. Both are optional hand-offs to other skills; this skill
 never runs them and never writes their files.
+When smart-guard is installed (`../smart-guard/SKILL.md` exists) and the project has rule files with IDs, also
+add `Check against the rules: /smart-guard <plan>` with the next number. It writes nothing here.
 
 For a split plan, list every part in one line each (number, outcome, task count), say that
 parts run in order and that `smart-implement` will recommend the next part when one is done, and

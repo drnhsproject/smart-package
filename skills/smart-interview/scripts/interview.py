@@ -6,12 +6,17 @@ state in one JSON file and does the parts that must be exact: which decisions ar
 ready, the question cap, and the final record.
 
   interview.py init   FILE [--cap N]
-  interview.py add    FILE ID "question" [--needs ID,ID] [--rec "recommended answer"]
+  interview.py add    FILE ID "question" [--needs ID,ID] [--rec "recommended answer"] [--authority]
   interview.py ready  FILE
   interview.py settle FILE ID --answer TEXT --source user|evidence|assumed [--ref FILE:LINE]
   interview.py term   FILE "term" "one-line meaning"
   interview.py status FILE
   interview.py record FILE
+
+A question given as `-` is read from standard input, for text that must not reach a shell argument.
+
+An --authority decision is a domain question only a human may answer: it takes no --rec and cannot be
+settled with --source assumed.
 
 Exit codes: 0 ok, 2 bad input, 3 open decisions but none ready (blocked or cyclic),
 4 question cap reached (run `ready` output says what is left).
@@ -19,6 +24,7 @@ Exit codes: 0 ok, 2 bad input, 3 open decisions but none ready (blocked or cycli
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -76,6 +82,47 @@ def ready_set(state):
     return out
 
 
+def waiting_on_human(state):
+    """IDs of open authority decisions and of every open decision that depends on one."""
+    held = {d["id"] for d in state["decisions"] if d.get("authority") and d["status"] == "open"}
+    while True:
+        more = {d["id"] for d in state["decisions"]
+                if d["status"] == "open" and d["id"] not in held and held.intersection(d["needs"])}
+        if not more:
+            return held
+        held |= more
+
+
+def missing_needs(state, did):
+    """IDs that `did` needs, directly or through other decisions, and that are not added yet."""
+    seen, todo, missing = set(), [did], []
+    while todo:
+        cur = todo.pop()
+        if cur in seen:
+            continue
+        seen.add(cur)
+        d = find(state, cur)
+        if d:
+            todo.extend(d["needs"])
+        else:
+            missing.append(cur)
+    return sorted(missing)
+
+
+def row(d):
+    rec = "needs a human decision" if d.get("authority") else d["rec"] or "(no recommendation)"
+    return f"{d['id']}\t{rec}\t{d['question']}"
+
+
+def one_line(question):
+    """The bare question on one line, so `record` can wrap it in exactly one marker."""
+    line = " ".join(part.strip() for part in question.splitlines()).strip()
+    pasted = re.fullmatch(r"\[NEEDS CLARIFICATION:(.*)\]", line)
+    if pasted:
+        return pasted.group(1).strip()
+    return re.sub(r"^\[NEEDS CLARIFICATION\]", "", line).strip()
+
+
 def cmd_init(a):
     if os.path.exists(a.file):
         die(f"{a.file} already exists; refusing to overwrite")
@@ -87,12 +134,17 @@ def cmd_add(a):
     s = load(a.file)
     if find(s, a.id):
         die(f"decision {a.id} already exists")
+    if a.authority and a.rec:
+        die("an --authority decision carries no recommended answer; leave out --rec")
     needs = [n for n in (a.needs or "").split(",") if n]
     if a.id in needs:
         die(f"{a.id} cannot depend on itself")
-    s["decisions"].append({"id": a.id, "question": a.question, "needs": needs,
+    question = one_line(sys.stdin.read() if a.question == "-" else a.question)
+    if not question:
+        die("the question is empty")
+    s["decisions"].append({"id": a.id, "question": question, "needs": needs,
                            "rec": a.rec or "", "status": "open", "answer": "",
-                           "source": "", "ref": ""})
+                           "source": "", "ref": "", "authority": a.authority})
     save(a.file, s)
     print(f"added {a.id}")
 
@@ -105,9 +157,14 @@ def cmd_ready(a):
         return
     left = s["cap"] - asked(s)
     if left <= 0:
-        print(f"CAP: {asked(s)} of {s['cap']} questions asked. Settle the rest as assumed:")
-        for d in open_:
-            print(f"{d['id']}\t{d['rec'] or '(no recommendation)'}\t{d['question']}")
+        print(f"CAP: {asked(s)} of {s['cap']} questions asked.")
+        held = waiting_on_human(s)
+        for head, group in (("Settle the rest as assumed:", [d for d in open_ if d["id"] not in held]),
+                            ("Leave open, never assume:", [d for d in open_ if d["id"] in held])):
+            if group:
+                print(head)
+                for d in group:
+                    print(row(d))
         sys.exit(4)
     r = ready_set(s)
     if not r:
@@ -118,7 +175,7 @@ def cmd_ready(a):
         sys.exit(3)
     print(f"READY: {len(r)} decision(s); {left} question(s) left under the cap")
     for d in r:
-        print(f"{d['id']}\t{d['rec'] or '(no recommendation)'}\t{d['question']}")
+        print(row(d))
 
 
 def cmd_settle(a):
@@ -130,6 +187,10 @@ def cmd_settle(a):
         die(f"{a.id} is already settled; settling twice hides a changed answer")
     if a.source == "evidence" and not a.ref:
         die("source evidence needs --ref FILE:LINE (or the earlier message it came from)")
+    if a.source == "assumed" and missing_needs(s, a.id):
+        die(f"{a.id} needs {', '.join(missing_needs(s, a.id))}, not added yet; add it before assuming anything")
+    if a.source == "assumed" and a.id in waiting_on_human(s):
+        die(f"{a.id} is, or depends on, a decision that needs a human; it cannot be assumed. Ask or leave it open")
     d.update(status="settled", answer=a.answer, source=a.source, ref=a.ref or "")
     save(a.file, s)
     print(f"settled {a.id} ({a.source})")
@@ -168,6 +229,11 @@ def cmd_record(a):
         print("Open items (assumed, worth a second look)")
         for d in ass:
             print(f"- {d['question']} -> {d['answer']}")
+    human = [d for d in ds if d.get("authority") and d["status"] == "open"]
+    if human:
+        print("Needs a human decision")
+        for d in human:
+            print(f"- [NEEDS CLARIFICATION: {d['question']}]")
     if s["terms"]:
         print("Terms agreed")
         for t in s["terms"]:
@@ -184,7 +250,8 @@ def main():
     x = sub.add_parser("init"); x.add_argument("file"); x.add_argument("--cap", type=int, default=8)
     x.set_defaults(f=cmd_init)
     x = sub.add_parser("add"); x.add_argument("file"); x.add_argument("id"); x.add_argument("question")
-    x.add_argument("--needs"); x.add_argument("--rec"); x.set_defaults(f=cmd_add)
+    x.add_argument("--needs"); x.add_argument("--rec")
+    x.add_argument("--authority", action="store_true"); x.set_defaults(f=cmd_add)
     x = sub.add_parser("ready"); x.add_argument("file"); x.set_defaults(f=cmd_ready)
     x = sub.add_parser("settle"); x.add_argument("file"); x.add_argument("id")
     x.add_argument("--answer", required=True); x.add_argument("--source", required=True, choices=SOURCES)

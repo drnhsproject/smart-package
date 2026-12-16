@@ -16,6 +16,7 @@ SKILLS = [
     "smart-plan/skills/smart-retro",
     "smart-plan/skills/smart-research",
     "smart-plan/skills/smart-guide",
+    "smart-plan/skills/smart-guard",
     "kuy-init/skills/kuy-init",
     "reka-rupa/skills/reka-rupa",
     "sastrakara/skills/sastrakara",

@@ -112,6 +112,9 @@ Flags combine.
   task, and say where you pick up. State always comes from the plan file, never from memory.
 - **Open questions**: if the plan has unresolved ones, ask the user now (focused questions,
   recommended option first) and record each answer in the plan under its question.
+  A `[NEEDS CLARIFICATION: <question>]` marker is different: give no recommended option and no default, and
+  do not start until a human answered it (no answer: stop). Keep the marker and write under it
+  `Resolved: <question> — decided by <name>`, with the question text unchanged.
 - **Part plans**: if `Follows:` names a plan that is not `DONE`, stop and say so. When the
   predecessor is `DONE`, re-check every `file:line` and symbol the plan cites (a narrow `grep -n`
   each) and read the predecessor's Execution log for `Found:` and `Deviation:` lines. If a
@@ -157,6 +160,17 @@ Flags combine.
   or a reason to stop. These rules guide how you write each task; they never widen the plan's
   scope, and a rule that would need work the plan does not list is a `Found:` line, not code.
   If a task cannot be done without breaking a rule, that is a Step 4 blocked task.
+- **Rule guard (only when both hold).** `../smart-guard/scripts/guard-check.py` exists next to this skill's
+  folder, and the project has rule files with IDs: `.agents/rules/` exists and the script does not answer
+  `BLOCKED: no rule found`. Then run, from the project root, with the script's absolute path in single quotes:
+  `python3 -I '<smart-guard folder>/scripts/guard-check.py' check '<plan>' --rules .agents/rules`
+  Add `--from '<spec>'` for the Spec of this work: the file the plan's `Follows:` names when it is a Spec
+  (title `# Spec:`); for a part plan, the Spec that part 1 of its `Series` follows. Pass a path only when it is
+  inside the project and holds nothing but ASCII letters, digits, `.`, `_`, `-` and `/`. A Spec that is named
+  but missing or refused: log `guard · --from omitted — <reason>`, say so, and ask whether to go on. Put no
+  other path holding a quote or a line break into the command. Exit 0: log `guard · OK`. Exit 1: Fatal-Stop 5.
+  Any other result, another `BLOCKED` included: log `guard · not run — <reason>`, say so, and ask whether to
+  go on. Report every `WARN` line. Without both conditions nothing changes and nothing is said.
 - **Handoff notes (only if the project has a `handoffs/` folder).** Match the plan's ticket, title words and touched
   file names against the note names and with `grep -rilF -- '<keyword>' handoffs/`, and read only the matching notes,
   before Step 3. Search only distinctive words (module, specific nouns, file base names): skip common words, words under 3
@@ -453,6 +467,11 @@ state in the plan's Execution log first.
    boundary the plan has no task for. Options (record each as `user decision`): approve /
    follow-up (listed, no work) / remove (take a copy, then edit out the hunks the user names by
    hand, never with a git command).
+
+5. **Rule guard FAIL** (Step 2). Show every `FAIL` line, log `guard · FAIL <n>`, and change no code. Tell the
+   user to run `/smart-guard <plan>` for the full report. Options: revise the plan with `smart-plan` / cancel.
+   There is no continue: run the guard again after the revision. When a `FAIL` line names a rule file (for
+   example `duplicate id`), the plan is not at fault: tell the user to fix that rule file, then run again.
 
 Every "continue past red" decision is logged as a scope deviation with who decided.
 

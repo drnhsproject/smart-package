@@ -43,6 +43,9 @@ cap, and the final record. The state lives in one JSON file, so it survives a tr
 S="${TMPDIR:-/tmp}/smart-interview-<kebab-topic>.json"
 python3 -I scripts/interview.py init   "$S" [--cap N]
 python3 -I scripts/interview.py add    "$S" D1 "<question>" [--needs D2,D3] [--rec "<recommended answer>"]
+python3 -I scripts/interview.py add    "$S" D4 - --authority <<'QUESTION'   # only a human may answer
+<question, on one line>
+QUESTION
 python3 -I scripts/interview.py ready  "$S"      # the decisions to ask now, or DONE, CAP, BLOCKED
 python3 -I scripts/interview.py settle "$S" D1 --answer "<text>" --source user|evidence|assumed [--ref file:line]
 python3 -I scripts/interview.py term   "$S" "<term>" "<one-line meaning>"
@@ -91,6 +94,14 @@ List every decision the topic hides, and note which ones depend on another. Look
 Register each one with `add` (give it an id, `--needs` for what it depends on, and `--rec` for your
 recommended answer). Do not print the inventory as a wall of text.
 
+**Authority decisions.** A question about domain authority (who owns a state, who may change or approve it,
+what a business rule means) that no rule, code or earlier message settles is added with `--authority` and no
+`--rec`. So is every `[NEEDS CLARIFICATION: <question>]` marker in the input. The script refuses to settle it
+as `assumed`. Ask it with options but mark none `(Recommended)`.
+Text copied from a file or a request goes in through the quoted heredoc above, never as a quoted argument.
+For a marker, the question is exactly the marker's text after `NEEDS CLARIFICATION:`, never reworded or
+translated, so that the guard can still find it.
+
 ## Step 3: Settle from evidence
 
 For each open decision, check whether something already answers it: the code, the project rules,
@@ -123,21 +134,26 @@ During the rounds, challenge rather than only collect:
 - An answer clashes with a rule, a finding, or an earlier answer: say so in one line, show the
   conflict, and ask again.
 - The user says "you decide" (or similar): take the recommended option and `settle` it with
-  `--source assumed`.
+  `--source assumed`. Not for an authority decision: leave it open and say that a human must decide.
 - An answer introduces a new decision: `add` it.
 
 Stop when `ready` prints `DONE`, or `CAP` (default 8 questions). On `CAP`, `settle` each remaining
-decision with `--source assumed` and its recommended answer; they appear under open items.
+decision with `--source assumed` and its recommended answer; they appear under open items. An authority
+decision stays open, and so does every decision that depends on it. When the only open decisions are ones the user would not answer, stop: the record lists
+them under `Needs a human decision`, and whoever writes the Spec or plan copies each marker unchanged.
 
 ## Step 5: Record
 
-Run `record`, and give the user that record in chat, translated into their language. Its shape:
+Run `record`, and give the user that record in chat, translated into their language. A
+`[NEEDS CLARIFICATION: …]` line is never translated or reworded. Its shape:
 
 ```
 Decisions
 - <decision> → <answer>   [user | evidence <file:line> | assumed]
 Open items (assumed, worth a second look)
 - <decision> → <assumed answer>
+Needs a human decision (only if an authority decision is open)
+- [NEEDS CLARIFICATION: <question>]
 Terms agreed (only if new wording was settled)
 - <term>: <one-line meaning>
 ```
@@ -146,7 +162,7 @@ If the project keeps a glossary file and "Terms agreed" is not empty, offer once
 Write only on a yes. With no glossary file, leave the terms in the record.
 
 When another skill or a plan asks for the decisions, return the Decisions list in the form it
-expects and skip the chat framing.
+expects and every `Needs a human decision` line unchanged, and skip the chat framing.
 
 ## Step 6: Stop
 

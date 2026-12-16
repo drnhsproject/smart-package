@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- `SMARTPLAN-FEAT-GUARD-001`, part 2 of 2: rule IDs travel through the workflow. `smart-spec` has an optional
+  `## Rules` heading (at most once) and `smart-plan` cites rules by ID. `smart-interview` gains `--authority`:
+  such a decision cannot be `assumed` (test `evals/test-interview.py`). `smart-implement` stops when the
+  `smart-guard` script fails on the plan, only with `smart-guard` installed and rules with IDs present.
+- New optional skill `smart-guard` (`SMARTPLAN-FEAT-GUARD-001`, part 1 of 2): checks one artifact against named
+  rules (`## <ID> — <title>` in `.agents/rules/`) and saves one report under `.agents/guard/`. It never edits the
+  artifact and never resolves an open question. Script `smart-guard/scripts/guard-check.py` (`rules`, `check`) with
+  a copy of `ticket-tools.py`, and tests in `evals/test-guard-check.py`. The trigger queries
+  (`evals/triggers-smart-guard.json`) have not been run.
 - `skills` (`SMARTPLAN-CHORE-SEC-002`): follow-up Snyk `W007` mitigation in `smart-fix`, `smart-implement`, and
   `smart-qa` (replace `rm -rf` and credential-read phrasing in `smart-fix`, exclude credential files from
   non-Python diff checks in `smart-implement`, and clarify subprocess `$QA_SESSION_COOKIE` expansion in

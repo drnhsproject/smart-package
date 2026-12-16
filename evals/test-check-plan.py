@@ -103,7 +103,15 @@ def test_free_ticket_codes():
             check(f"a task id of a longer code is refused for {code}", rc == 1 and "id should be" in out, out)
 
 
+def test_rules_applied_ids():
+    with tempfile.TemporaryDirectory() as d:
+        rules = "\n## Rules applied\n- BC-001: the order stays in Sales.\n- AR-005 (`.agents/rules/a.md`): no direct call.\n"
+        rc, out = run(write(d, "r.md", plan(task(1, "x"), body=rules)), "--root", d)
+        check("rules applied with ids passes", rc == 0, out)
+
+
 def main():
+    test_rules_applied_ids()
     test_analysis_detection()
     test_spec_trace()
     test_series_coverage()
