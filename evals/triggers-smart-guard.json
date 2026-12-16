@@ -1,0 +1,20 @@
+[
+  {"trigger": true, "query": "/smart-guard .agents/specs/2026/12/16/credit-note-spec.md"},
+  {"trigger": true, "query": "/smart-guard"},
+  {"trigger": true, "query": "Guard this spec before we plan it."},
+  {"trigger": true, "query": "Check this plan against our project rules in .agents/rules."},
+  {"trigger": true, "query": "Did the plan drop any rule that the spec cited?"},
+  {"trigger": true, "query": "Cek apakah rencana ini melanggar aturan BC-003 dan AR-005."},
+  {"trigger": true, "query": "Periksa spec ini terhadap aturan proyek, jangan ubah apa pun."},
+  {"trigger": true, "query": "Are any open questions from the spec silently resolved in the plan? Check it against the rules."},
+  {"trigger": true, "query": "Run the rule guard on the invoice plan and give me PASS or FAIL."},
+  {"trigger": false, "query": "/smart-qa .agents/plans/2026/12/16/plan.md"},
+  {"trigger": false, "query": "/smart-spec add credit notes to billing"},
+  {"trigger": false, "query": "/smart-plan add credit notes to billing"},
+  {"trigger": false, "query": "Test what we just built and look for security bugs."},
+  {"trigger": false, "query": "Write a spec for the credit note flow."},
+  {"trigger": false, "query": "Record the decision that invoices are immutable as an ADR."},
+  {"trigger": false, "query": "Add a lint rule that forbids default exports."},
+  {"trigger": false, "query": "Review this diff for bugs before I commit."},
+  {"trigger": false, "query": "What should I do next?"}
+]

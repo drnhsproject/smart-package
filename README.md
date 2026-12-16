@@ -143,6 +143,39 @@ reasons and that every `Supersedes:` path exists. Statuses move `PROPOSED → AC
 through `ticket-tools.py set-status`, never by hand, and an accepted ADR is never rewritten: a change of
 mind is a new ADR that supersedes it. Optional: install it with `--skill smart-adr`.
 
+## smart-guard
+
+```
+/smart-guard <artifact>                  check it against the rules and save a report
+/smart-guard <artifact> --from=<path>    also prove nothing from this earlier artifact was dropped
+/smart-guard <artifact> --rules=<folder> rule folder (default .agents/rules)
+/smart-guard <artifact> --no-save        chat only, write nothing
+/smart-guard --help                      show this list and stop
+```
+
+One job: check a spec, plan or other Markdown artifact against your project's named rules, and report drift by
+rule ID. It never edits the artifact or the code and never resolves an open question. The script
+`guard-check.py` does the exact part and the model judges every rule; `PASS` needs a judged line per rule, not
+only a clean script. The forbidden-phrase scan only lists candidates. The report is saved under
+`.agents/guard/YYYY/MM/DD/`.
+
+Rule file contract. Rules live in `.agents/rules/` (any `.md` with rule headings). A rule is a level-2 heading
+`## <ID> — <title>` where `<ID>` is 2 to 6 uppercase letters or digits, a hyphen and 3 digits. Optional lines
+directly under it: `Severity: CRITICAL|HIGH|MEDIUM|LOW` (default HIGH), `Applies: spec, plan`,
+`Authority: human`, `Forbidden: phrase | phrase`, `Prefer: text`. IDs must be unique across all rule files.
+
+```markdown
+## BC-003 — Invoices are immutable
+Severity: CRITICAL
+Applies: spec, plan
+Forbidden: edit the invoice | overwrite the invoice
+Prefer: issue a credit note
+```
+
+The script also works on its own: `guard-check.py rules [--rules DIR]` and
+`guard-check.py check ARTIFACT [--from FILE] [--rules DIR] [--trace]`. Exit codes: 0 OK, 1 FAIL, 2 bad usage,
+3 BLOCKED (no rules or no artifact). Optional: install it with `--skill smart-guard`.
+
 ## smart-retro
 
 ```
@@ -466,8 +499,8 @@ npx skills add drnhsproject/smart-package --skill smart-plan --skill smart-imple
 npx skills add drnhsproject/smart-package --skill smart-plan --skill smart-implement --skill smart-qa --skill smart-fix -g
 ```
 
-`smart-interview`, `smart-spec`, `smart-adr`, `smart-retro`, `smart-research`, `smart-guide` and `smart-pr` are optional: add `--skill smart-interview`, `--skill smart-spec`, `--skill smart-adr`, `--skill smart-retro`, `--skill smart-research`, `--skill smart-guide` or `--skill smart-pr` to the command, or copy the folder the same way. `smart-spec`, `smart-adr` and `smart-pr` each carry their own copy of `ticket-tools.py`, identical to the one in `smart-plan`.
-Some skills carry helper scripts (for example `smart-plan/scripts/check-plan.py`, `smart-implement/scripts/scope-trace.py`, `smart-fix/scripts/scope-trace.py` (an identical copy, so `smart-fix` works installed alone), `smart-fix/scripts/fix-rounds.py` with an identical copy in `smart-qa`, `smart-qa/scripts/check-qa.py`, `smart-interview/scripts/interview.py`, `smart-pr/scripts/pr-tools.py`); they need Python 3 (and `git` for the scope trace and `smart-pr`), and each skill falls back to doing the same by hand without it. When copying by hand, copy the whole folder, not only `SKILL.md`.
+`smart-interview`, `smart-spec`, `smart-adr`, `smart-retro`, `smart-research`, `smart-guide`, `smart-guard` and `smart-pr` are optional: add `--skill smart-interview`, `--skill smart-spec`, `--skill smart-adr`, `--skill smart-retro`, `--skill smart-research`, `--skill smart-guide`, `--skill smart-guard` or `--skill smart-pr` to the command, or copy the folder the same way. `smart-spec`, `smart-adr`, `smart-guard` and `smart-pr` each carry their own copy of `ticket-tools.py`, identical to the one in `smart-plan`.
+Some skills carry helper scripts (for example `smart-plan/scripts/check-plan.py`, `smart-implement/scripts/scope-trace.py`, `smart-fix/scripts/scope-trace.py` (an identical copy, so `smart-fix` works installed alone), `smart-fix/scripts/fix-rounds.py` with an identical copy in `smart-qa`, `smart-qa/scripts/check-qa.py`, `smart-interview/scripts/interview.py`, `smart-guard/scripts/guard-check.py`, `smart-pr/scripts/pr-tools.py`); they need Python 3 (and `git` for the scope trace and `smart-pr`), and each skill falls back to doing the same by hand without it. When copying by hand, copy the whole folder, not only `SKILL.md`.
 
 Checked on 2026-11-16, with all four skills in the repository: `--list` found `smart-plan`,
 `smart-implement`, `smart-qa` and `smart-fix`, and `--skill <name> ... -a claude-code -y` into an empty

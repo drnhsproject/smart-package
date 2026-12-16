@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- New optional skill `smart-guard` (`SMARTPLAN-FEAT-GUARD-001`, part 1 of 2): checks one artifact against named
+  rules (`## <ID> — <title>` in `.agents/rules/`) and saves one report under `.agents/guard/`. It never edits the
+  artifact and never resolves an open question. Script `smart-guard/scripts/guard-check.py` (`rules`, `check`) with
+  a copy of `ticket-tools.py`, and tests in `evals/test-guard-check.py`. The trigger queries
+  (`evals/triggers-smart-guard.json`) have not been run.
 - `skills` (`SMARTPLAN-CHORE-SEC-002`): follow-up Snyk `W007` mitigation in `smart-fix`, `smart-implement`, and
   `smart-qa` (replace `rm -rf` and credential-read phrasing in `smart-fix`, exclude credential files from
   non-Python diff checks in `smart-implement`, and clarify subprocess `$QA_SESSION_COOKIE` expansion in
