@@ -1,5 +1,19 @@
 # Catatan Perbaikan
 
+### Fix #12 — scope-trace menyalin berkas kredensial ke temp tanpa izin ketat (E004) dan smart-pr mencetak URL remote (W007)
+
+| Kolom | Isi |
+|---|---|
+| Tanggal | 2026-12-16 |
+| File | `skills/smart-implement/scripts/scope-trace.py`, `skills/smart-fix/scripts/scope-trace.py`, `skills/smart-implement/SKILL.md`, `skills/smart-fix/SKILL.md`, `skills/smart-pr/SKILL.md`, `evals/test-scope-trace.py` |
+| Masalah | Snyk menandai `smart-implement` dan `smart-fix` Critical (`E004`) karena snapshot menyalin berkas kotor/untracked (termasuk berkas kredensial yang belum di-ignore) ke folder temp dengan izin default tanpa pembersihan, serta `smart-pr` High (`W007`) karena fallback non-Python memakai `git remote -v` yang bisa mencetak token di URL remote. |
+| Akar | `scope-trace.py` (`cmd_snapshot`) memakai `mkdir` izin default dan `shutil.copy2` tanpa filter kredensial maupun subcommand cleanup, sementara `skills/smart-pr/SKILL.md:85` memakai `-v` pada `git remote`. |
+| Fix | `scope-trace.py` (kedua salinan identik) kini memakai izin `0700`/`0600`, mencatat hash-only (`copied: false`) untuk 16 pola berkas kredensial (selaras `skills/smart-pr/SKILL.md:115`) dengan perbandingan `sha256` di `cmd_trace` (termasuk berkas kredensial yang dihapus sebelum run, `QA-1`), dan menambah subcommand `cleanup --snapshot` bervalidasi `state.json` yang dipanggil di `smart-implement`/`smart-fix` tanpa wording `rm -rf`; `skills/smart-pr/SKILL.md:85` diganti ke `git remote`. |
+| Verifikasi | `evals/test-scope-trace.py` OK, `cmp` identik, `evals/test-pr-tools.py` OK (4m23s), `scope trace` 34/34 mapped (0 unmapped), QA 1 putaran fix (`QA-1 FIXED-VERIFIED`), recheck PASS (`0 findings`). **PENDING verification**: pemindaian ulang `uvx snyk-agent-scan@latest --skills ./skills` dan `skills.sh` setelah push (terkait sejarah Snyk `W007` di Fix #10). |
+| Pelajaran | Melewati salinan berkas kredensial di `snapshot` tanpa menyamakan cabang `else` (berkas terhapus/broken symlink) di `trace` memicu false `UNMAPPED`; subcommand `cleanup` bervalidasi lebih aman daripada instruksi `rm -rf` di `SKILL.md`. |
+| Log Keyword | SMARTPLAN-FIX-SEC-001, E004, W007, Snyk, `scope-trace.py`, `cleanup`, `git remote` |
+| Deploy | BELUM DIRILIS: perubahan belum di-commit; rilis `1.3.0` menunggu verifikasi ulang Snyk. |
+
 ### Fix #11 — smart-guide terus menyarankan langkah yang sudah selesai
 
 | Kolom | Isi |

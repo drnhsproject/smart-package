@@ -135,7 +135,9 @@ findings all end `DISPUTED` or `DEFERRED` pays for none of them.
 3. **Snapshot.** Record the files already modified or untracked and keep a copy of each:
    `python3 -I scripts/scope-trace.py snapshot --root <project root> --out "${TMPDIR:-/tmp}/smart-fix-<report name>-<YYYYMMDD-HHMM>"`
    (`scripts/` sits next to this `SKILL.md`; Python 3 and `git` only; without them list the files and
-   copy them by hand). The directory must be new and empty on every run, a second round included. It prints the `pre-run state` line; log it with the directory.
+   copy them by hand). The directory must be new and empty on every run, a second round included. It
+   prints the `pre-run state` line and keeps the copies (credential files are hash-only and not copied
+   into the snapshot directory); log it with the directory.
 
 ## Step 2 — Confirm (per finding)
 
@@ -320,6 +322,9 @@ Never edit `.gitignore` or any other git configuration.
 The scope trace of Step 4 proved that every changed file traces to a finding. After Step 4b, run it again
 whenever the review ran, even if you changed nothing: it proves the reviewer edited no file. An unexplained change is reverted if it is yours, or
 reported if it is not.
+
+Once recording and any post-review trace are done, remove the temporary snapshot directory with
+`python3 -I scripts/scope-trace.py cleanup --snapshot <snapshot dir>`.
 
 ## Step 6 — Stop
 

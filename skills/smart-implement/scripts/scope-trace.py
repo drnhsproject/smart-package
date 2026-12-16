@@ -19,6 +19,10 @@ PLAN may be any file of `- [x] <id> <files>` lines: smart-fix passes a temporary
       OWNER-VERIFY pending was answered. Prints MISSING lines, exits 1 when any is missing. Works
       for a plan with no code change too: such a plan still logs `scope trace · 0 hunks ...`.
 
+  scope-trace.py cleanup --snapshot DIR
+      After closeout: remove a verified snapshot directory (`state.json` present and valid;
+      refuses symlinks or non-snapshot directories with exit 2).
+
 What it proves: which hunks fall in files a task names, which were already there, which are
 whitespace-only. What it cannot judge: whether a hunk in a file no task names is direct support
 for a task (an import, a test for it) or a user decision. The model decides that and passes
@@ -32,8 +36,10 @@ Exit 0: nothing unmapped and no ticked task without a hunk. Exit 1: otherwise. E
 """
 import argparse
 import difflib
+import fnmatch
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -41,6 +47,11 @@ import sys
 from pathlib import Path
 
 SKIP = (".agents/", ".claude/skills/")
+CREDENTIAL_PATTERNS = (
+    ".env*", "*.pem", "*.key", "*.ppk", "*.p12", "*.pfx", "*.jks", "*.keystore",
+    "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", "*credentials*.json",
+    ".npmrc", ".netrc", ".pypirc",
+)
 # The id is the whole first token (a ticket may itself end in -T<digits>, e.g. PRTFL-191126-T0856).
 TASK = re.compile(r"^\s*- \[(?P<box>[ xX])\]\s+(?P<id>\S+)(?P<rest>.*)$")
 PATHISH = re.compile(r"`([^`\s]+)`|(?<![\w`/])([\w@\-\[\]()]+(?:/[\w@.\-\[\]()]+)+|[\w@\-\[\]()]+\.[A-Za-z0-9]{1,6})(?![\w`])")
@@ -165,24 +176,49 @@ def bookkeeping_only(task):
     return bool(task["files"]) and all(f.startswith(SKIP) for f in task["files"])
 
 
+def is_credential(path):
+    """True when the filename matches a credential exclusion pattern (case-insensitive)."""
+    name = Path(path).name.lower()
+    return any(fnmatch.fnmatchcase(name, pat) for pat in CREDENTIAL_PATTERNS)
+
+
+def mkdir_0700(path, stop_at=None):
+    """Create `path` (and missing parents down from `stop_at`) with mode 0700."""
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    cur = path
+    while True:
+        os.chmod(cur, 0o700)
+        if stop_at is None or cur == stop_at or cur.parent == cur:
+            break
+        cur = cur.parent
+
+
 def cmd_snapshot(a):
     root, out = Path(a.root), Path(a.out)
     need_git(root)
     if out.exists() and any(out.iterdir()):
         die(f"{out} is not empty; use a new directory")
-    (out / "files").mkdir(parents=True, exist_ok=True)
+    files_dir = out / "files"
+    mkdir_0700(out)
+    mkdir_0700(files_dir)
     state = {"head": git(root, "rev-parse", "HEAD", check=False).strip(), "prerun": {}}
     for status, path in changed_paths(root, inside(root, out)):
         src = root / path
         if src.is_file():
-            dst = out / "files" / path
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
-            state["prerun"][path] = {"status": status.strip(),
-                                     "sha256": hashlib.sha256(src.read_bytes()).hexdigest()}
+            sha = hashlib.sha256(src.read_bytes()).hexdigest()
+            if is_credential(path):
+                state["prerun"][path] = {"status": status.strip(), "sha256": sha, "copied": False}
+            else:
+                dst = files_dir / path
+                mkdir_0700(dst.parent, stop_at=files_dir)
+                shutil.copy2(src, dst)
+                os.chmod(dst, 0o600)
+                state["prerun"][path] = {"status": status.strip(), "sha256": sha, "copied": True}
         else:
             state["prerun"][path] = {"status": status.strip(), "sha256": None}
-    (out / "state.json").write_text(json.dumps(state, indent=2))
+    state_file = out / "state.json"
+    state_file.write_text(json.dumps(state, indent=2))
+    os.chmod(state_file, 0o600)
     print(f"pre-run state · {', '.join(sorted(state['prerun'])) or 'none'}")
     print(f"snapshot saved in {out}")
 
@@ -201,16 +237,26 @@ def cmd_trace(a):
     total = mapped = prerun = fmt = 0
     unmapped, allowed, touched_by_task = [], [], {}
     for status, path in changed_paths(root, inside(root, snap)):
-        cur = read(root / path)
         pre = state["prerun"].get(path)
-        if pre is not None:
-            base = read(snap / "files" / path) if pre["sha256"] else head_text(root, path)
-            prerun += 1 if not pre["sha256"] else len(hunks(head_text(root, path), base)) or 0
+        if pre is not None and (not pre.get("copied", True) or is_credential(path)):
+            prerun += 1
+            src = root / path
+            cur_sha = hashlib.sha256(src.read_bytes()).hexdigest() if src.is_file() else None
+            if cur_sha == pre["sha256"]:
+                continue
+            hs = [(1, ["<credential>"], ["<credential changed>"])]
+        elif is_credential(path):
+            hs = [(1, ["<credential>"], ["<credential changed>"])]
         else:
-            base = head_text(root, path)
-        hs = hunks(base, cur)
-        if pre is not None and pre["sha256"] and not hs:
-            continue  # pre-run file left exactly as it was found
+            cur = read(root / path)
+            if pre is not None:
+                base = read(snap / "files" / path) if pre["sha256"] else head_text(root, path)
+                prerun += 1 if not pre["sha256"] else len(hunks(head_text(root, path), base)) or 0
+            else:
+                base = head_text(root, path)
+            hs = hunks(base, cur)
+            if pre is not None and pre["sha256"] and not hs:
+                continue  # pre-run file left exactly as it was found
         owners = owners_of(path, tasks)
         for start, rem, add in hs:
             total += 1
@@ -297,6 +343,23 @@ def cmd_closeout(a):
     print("OK closeout: every line the run owes is in the log, every task is ticked, every owner check is answered")
 
 
+def cmd_cleanup(a):
+    snap = Path(a.snapshot)
+    if snap.is_symlink() or not snap.is_dir():
+        die(f"not a valid snapshot directory: {snap}")
+    state_file = snap / "state.json"
+    if state_file.is_symlink() or not state_file.is_file():
+        die(f"no valid state.json in {snap}; refusing to remove")
+    try:
+        state = json.loads(state_file.read_text())
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        die(f"no valid state.json in {snap}; refusing to remove")
+    if not isinstance(state, dict) or not isinstance(state.get("head"), str) or not isinstance(state.get("prerun"), dict):
+        die(f"no valid state.json in {snap}; refusing to remove")
+    shutil.rmtree(snap)
+    print(f"snapshot removed · {snap}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -306,6 +369,8 @@ def main():
     t.add_argument("--snapshot", required=True); t.add_argument("--allow", action="append")
     t.set_defaults(f=cmd_trace)
     c = sub.add_parser("closeout"); c.add_argument("plan"); c.set_defaults(f=cmd_closeout)
+    cl = sub.add_parser("cleanup"); cl.add_argument("--snapshot", required=True)
+    cl.set_defaults(f=cmd_cleanup)
     a = p.parse_args()
     a.f(a)
 

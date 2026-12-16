@@ -142,8 +142,9 @@ Flags combine.
   log the directory. In a git project the script does this for you:
   `python3 -I scripts/scope-trace.py snapshot --root <project root> --out "${TMPDIR:-/tmp}/smart-implement-<ticket>"`
   (`scripts/` sits next to this `SKILL.md`; locate it once with `find` if needed; Python 3 and `git`
-  only). It prints the `pre-run state` line and keeps the copies; log the directory it names. Without
-  git or Python 3, do it by hand as described.
+  only). It prints the `pre-run state` line and keeps the copies (credential files are hash-only and
+  not copied into the snapshot directory); log the directory it names. Without git or Python 3, do it
+  by hand as described.
 - **Keep local (notice only, never edit git config).** `.agents/` holds working notes that
   should not reach the remote, but this skill writes only inside `.agents/` and never edits
   `.gitignore` or any other git or project configuration. Before the
@@ -407,6 +408,8 @@ The report is not part of the change: Step 5 skips it, and it is committed only 
   or other non-file operation) owes the same lines: its `scope trace` line says `0 hunks`, and a line
   such as `baseline · n/a (git-only plan)` is enough where nothing applies. Without Python 3, check the
   list by hand.
+- Once closeout is done, remove the temporary snapshot directory with
+  `python3 -I scripts/scope-trace.py cleanup --snapshot <snapshot dir>`.
 - All tasks ticked, scope trace clean, final check passed, review done or skipped on record, and
   every `OWNER-VERIFY` either `done` (reported by the user) or knowingly left `pending` by the user
   (log `OWNER-VERIFY left pending by the user: <ids>`): set `Status: DONE · Completed: YYYY-MM-DD`, add the log line
