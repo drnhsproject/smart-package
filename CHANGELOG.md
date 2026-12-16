@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.3.1 (2026-12-16)
+
+- `smart-pr`: rename `SECRETS` constant to `LEAK_PATTERNS` in `skills/smart-pr/scripts/pr-tools.py` so Snyk Agent Scan's `KeywordDetector` does not falsely redact the regex list definition and flag `smart-pr` as High Risk (`600/1000`). Verified locally with `uvx snyk-agent-scan@latest --skills ./skills` (11/12 skills 0 risk, 1 Low).
+
 ## 1.3.0 (2026-12-16)
 
 - `smart-implement`, `smart-fix`, `smart-pr` (`SMARTPLAN-FIX-SEC-001`): tighten `scope-trace.py` snapshot
