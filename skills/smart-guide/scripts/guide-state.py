@@ -23,6 +23,11 @@ The rule table, first match wins, per document:
   plan DONE, QA clean, last part or no part, smart-pr installed, unpushed commits on a feature branch -> /smart-pr
   plan DONE, QA clean, last part or no part, finished within 14 days -> /smart-retro
   ADR PROPOSED -> review it
+A `<time stamp> CLOSED: <reason>` log line after the last QA, finding, approval, or task done, blocked or failed line settles that plan: nothing is
+asked for it except a waiting next part. /smart-pr is offered only to the plan whose ticket the branch name holds
+(to any plan when the branch names no ticket: none of a plan on disk, and no
+code with a ticket kind and 3 digits that starts like a plan's ticket). /smart-retro is not offered once the ticket is in CHANGELOG_FIXES.md
+or handoffs/*.md.
 QA log entries are read one per line: `[- ]<time stamp> [FIX: ]QA-<n>[, QA-<m>] [SEVERITY] STATE — summary`; ids
 that appear only after the em dash are mentions and change no state. `Follows:` values are normalised lexically
 (`./`, `..`, an absolute path under the project root as given or as resolved); symlinks are not resolved.
@@ -56,6 +61,10 @@ LIMIT_WHY = f"the limit of {FIX_LIMIT} fix rounds is reached and a finding is st
 # The branches smart-implement and smart-pr protect (change both together).
 PROTECTED = ("main", "master", "develop", "staging", "production")
 PROTECTED_PREFIX = "release/"
+# A branch code with a ticket kind and at least 3 digits, starting like a plan's ticket, is a ticket before its plan exists.
+KIND_TICKET = re.compile(r"(?<![A-Za-z0-9])[A-Z][A-Z0-9]*-(?:FEAT|FIX|REFACTOR|CHORE|DOCS|PERF|TEST|ADR)"
+                         r"(?:-[A-Z][A-Z0-9]*)?-[0-9]{3,}", re.I | re.A)
+CLOSE_HINT = "to close it instead, add `YYYY-MM-DD HH:MM CLOSED: <reason>` to the plan's Execution log"
 STATE_WORD = re.compile(r"\b(FIXED-VERIFIED|FIXED|OPEN|DISPUTED|DEFERRED)\b")
 TIME = r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}"  # a log stamp, to the minute
 PAST_MINUTE = r"(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?"  # optional seconds and time zone
@@ -67,6 +76,8 @@ FIX_LINE = re.compile(rf"^\s*(?:[-*]\s+)?(?:(?P<stamp>{TIME}){PAST_MINUTE}\s*)?{
 # only after the first em dash (the summary text) are mentions, not entries.
 ENTRY = re.compile(rf"^\s*(?:[-*]\s+)?(?:{TIME}{PAST_MINUTE}\s+)?(?:{FIX_WORD}\s+)?"
                    r"((?:QA-\d+(?:\s*(?:,|&|\band\b)\s*)?)+)")
+CLOSED_LINE = re.compile(STAMP + r"\s+CLOSED:[ \t]*\S")
+WORK_LINE = re.compile(STAMP + r"\s+(?:approved\b|(?:\S+-)?T\d+\s+(?:done|BLOCKED|OWNER-VERIFY\s+failed)\b)")
 PAIR = re.compile(r"\bQA-(\d+)\s+(?:(?:CRITICAL|HIGH|MEDIUM|LOW)\s+)?(FIXED-VERIFIED|FIXED|OPEN|DISPUTED|DEFERRED)\b")
 
 
@@ -111,7 +122,7 @@ def read_doc(root, path, roots):
         real = path.resolve()
         real.relative_to(root.resolve())
         text = real.read_bytes().decode("utf-8", "replace").lstrip("﻿")
-    except (OSError, ValueError):
+    except (OSError, ValueError, RuntimeError):
         return None
     lines = text.splitlines()
     head = lines[:12]
@@ -218,13 +229,30 @@ def is_next_part(d, o):
 
 
 def follow_ups(d, docs):
-    """The plans that follow this plan, other than the next part of its series."""
-    return [o for o in docs if o["kind"] == "plan" and o["follows"] == d["path"] and not is_next_part(d, o)]
+    """The plans that follow this plan, other than the next part of its series and dropped (closed, unfinished) ones."""
+    return [o for o in docs if o["kind"] == "plan" and o["follows"] == d["path"] and not is_next_part(d, o)
+            and not dropped(o)]
+
+
+def is_closed(log):
+    """True when a `CLOSED: <reason>` line comes after the last QA, finding, approval, or task done, blocked or failed line."""
+    closed = False
+    for ln in log:
+        if CLOSED_LINE.match(ln):
+            closed = True
+        elif ENTRY.match(ln) or WORK_LINE.match(ln) or re.search(r"\bQA:\s*(?:PASS|FAIL)\b", ln):
+            closed = False
+    return closed
+
+
+def dropped(d):
+    """True for a plan closed before it was finished: it carries no work."""
+    return d["status"] != "DONE" and is_closed(d["log"])
 
 
 def at_limit(d):
     """True when a finished plan has a finding open and no fix round left."""
-    if d["status"] != "DONE":
+    if d["status"] != "DONE" or is_closed(d["log"]):
         return False
     state, _, verdict, _, _ = qa_info(d["log"])
     failing = "OPEN" in state.values() or (verdict == "FAIL" and not state)
@@ -274,16 +302,58 @@ def in_cycle(d, by_path):
     return False
 
 
-def plan_item(d, by_path, docs, pr_ready=False):
+def branch_tickets(branch, docs):
+    """The tickets the branch name holds: those of plans on disk, else a code with a ticket kind. So `utf-8` in a
+    branch name is not read as a ticket (nor `http-test-404`: no plan's ticket starts with HTTP), and a ticket with no
+    plan yet still keeps other plans from /smart-pr."""
+    planned = {d["ticket"].upper() for d in docs if d["ticket"].lower() != "none" and
+            re.search(rf"(?<![A-Za-z0-9]){re.escape(d['ticket'])}(?![A-Za-z0-9])", branch or "", re.I)}
+    if planned:
+        return planned
+    apps = {d["ticket"].split("-")[0].upper() for d in docs if d["ticket"].lower() != "none"}
+    codes = (m.group(0).upper() for m in KIND_TICKET.finditer(branch or ""))
+    return {c for c in codes if c.split("-")[0] in apps}
+
+
+def pr_for(d, pr_ready, named):
+    """True when the unpushed commits can be this plan's: the branch names its ticket, or names none."""
+    return pr_ready and (not named or d["ticket"].upper() in named)
+
+
+def recorded(ticket, notes):
+    """True when the whole ticket code is in the change history or a handoff note."""
+    code = ticket.lower()
+    if code == "none" or code not in notes:  # the plain test first: the notes can be large
+        return False
+    return re.search(rf"(?<![a-z0-9_-]){re.escape(code)}(?![a-z0-9_-])", notes) is not None
+
+
+def read_notes(root):
+    """The lowercased text of CHANGELOG_FIXES.md and the handoff notes; a file that leaves the project is not read."""
+    texts = []
+    for path in [root / "CHANGELOG_FIXES.md", *sorted((root / "handoffs").glob("*.md"))]:
+        try:
+            real = path.resolve()
+            real.relative_to(root)
+            texts.append(real.read_bytes().decode("utf-8", "replace"))
+        except (OSError, ValueError, RuntimeError):  # RuntimeError: a symlink loop before Python 3.13
+            pass
+    return "\n".join(texts).lower()
+
+
+def plan_item(d, by_path, docs, pr_ready=False, named=(), notes=""):
     """(label, next, why) for one plan, or None when nothing is needed."""
     path, st = d["path"], d["status"]
+    closed = is_closed(d["log"])
+    if closed and st != "DONE":
+        return None
     if st in ("DRAFT", "APPROVED", "IN PROGRESS"):
         if d["follows"] and not in_cycle(d, by_path):
             pred = by_path.get(d["follows"].strip("`"))
             if pred and pred["kind"] == "plan":
-                if pred["status"] != "DONE":
+                if pred["status"] != "DONE" and not is_closed(pred["log"]):
                     return None
-                settle = plan_item(pred, by_path, docs, pr_ready)
+                settle = plan_item(pred, by_path, docs)
                 if (settle and (settle[0].startswith("/smart-fix") or settle[0].endswith("--recheck"))) or (
                         is_next_part(pred, d) and held(pred, docs)):
                     return None  # fix and verify the predecessor before the next part
@@ -296,6 +366,8 @@ def plan_item(d, by_path, docs, pr_ready=False):
     if st != "DONE":
         return None
     state, sev, verdict, report, _ = qa_info(d["log"])
+    if closed:
+        state, verdict = {}, "PASS"  # the findings are settled; only a waiting part is left to offer
     if verdict is None and not state:
         return f"/smart-qa {q(path)}", "the plan is done and no QA line is in its log"
     opened = [n for n, w in state.items() if w == "OPEN"]
@@ -321,28 +393,27 @@ def plan_item(d, by_path, docs, pr_ready=False):
                 "a finding was DEFERRED to a plan; the plan that follows it does not exist yet")
     if d["part"] and d["part"][0] < d["part"][1]:
         n = d["part"][0] + 1
-        nxt = next((o for o in docs if o["kind"] == "plan" and (o["follows"] or "").strip("`") == path), None)
-        if nxt is None and d["series"]:
-            nxt = next((o for o in docs if o["kind"] == "plan" and o["series"] == d["series"]
-                        and o["part"] and o["part"][0] == n), None)
+        nxt = next((o for o in docs if o["kind"] == "plan" and is_next_part(d, o)), None)
         if nxt is None:
             return f"/smart-plan{ticket_flag(d['ticket'])}", f"part {n} of {d['part'][1]} has no plan file yet"
-        if nxt["status"] == "DONE":
+        if nxt["status"] == "DONE" or dropped(nxt):
             return None
         return f"/smart-implement {q(nxt['path'])}", f"QA is clean; the next part ({n} of {d['part'][1]}) is waiting"
-    if pr_ready:
+    if closed:
+        return None
+    if pr_for(d, pr_ready, named):
         return "/smart-pr", "QA is clean and the branch has commits not on a remote"
-    if time.time() - d["mtime"] <= RETRO_DAYS * 86400:
+    if time.time() - d["mtime"] <= RETRO_DAYS * 86400 and not recorded(d["ticket"], notes):
         return "/smart-retro", "QA is clean and the work is recent; commit first with git, then record what it taught"
     return None
 
 
-def items(docs, pr_ready=False):
+def items(docs, pr_ready=False, named=(), notes=""):
     by_path = {d["path"]: d for d in docs}
     out = []
     for d in docs:
         if d["kind"] == "plan":
-            r = plan_item(d, by_path, docs, pr_ready)
+            r = plan_item(d, by_path, docs, pr_ready, named, notes)
             if r:
                 out.append((d, r[0], r[1]))
         elif d["kind"] == "spec":
@@ -414,7 +485,8 @@ def cmd_state(args):
     branch, prot, unpushed = git_pr_state(root) if has_pr else (None, False, 0)
     changed = uncommitted(root)
     pr_avail = has_pr and branch is not None and not prot
-    its = items(docs, pr_ready=pr_avail and unpushed > 0)
+    named = branch_tickets(branch, docs)
+    its = items(docs, pr_avail and unpushed > 0, named, read_notes(root))
     print("== work items (newest first) ==")
     if not its:
         print("none")
@@ -427,7 +499,9 @@ def cmd_state(args):
             _, _, verdict, _, owner = qa_info(d["log"])
             if owner:
                 print(f"   NOTE: {len(owner)} OWNER-VERIFY check(s) still pending: {', '.join(clean(o) for o in owner)}")
-            if pr_avail and d["status"] == "DONE" and not (d["part"] and d["part"][0] < d["part"][1]):
+            if "(Follows:" in nxt:
+                print(f"   NOTE: {CLOSE_HINT}")
+            if pr_for(d, pr_avail, named) and d["status"] == "DONE" and not (d["part"] and d["part"][0] < d["part"][1]):
                 if nxt == "/smart-retro" and unpushed == 0 and changed > 0:
                     print("   NOTE: uncommitted changes only — commit with git, then use /smart-pr")
                 elif nxt.startswith("/smart-fix") and verdict == "PASS WITH FOLLOW-UPS":

@@ -555,6 +555,128 @@ def test_round_limit():
                   counted + out)
 
 
+def test_closed_line():
+    close = "2026-11-25 12:00 CLOSED: accepted by the owner"
+    deferred = [QA_LINE, f"2026-11-25 10:00 QA-1 LOW DEFERRED — x · [[{QA_REPORT}]]"]
+    opened = [QA_LINE, f"2026-11-25 10:00 QA-1 HIGH OPEN — x · [[{QA_REPORT}]]"]
+    fixed = [QA_LINE, "2026-11-25 11:00 FIX: QA-1 FIXED (round 1) — x"]
+    limit = opened + ["2026-11-25 10:10 FIX: QA-2 FIXED (round 1) — x", "2026-11-25 10:20 FIX: QA-3 FIXED (round 2) — x"]
+    for name, log in (("deferred", deferred), ("open", opened), ("fixed", fixed), ("limit", limit), ("no QA", [])):
+        for line in (close, "- 2026-11-25 12:00:05+07:00 CLOSED: QA: FAIL accepted"):
+            with tempfile.TemporaryDirectory() as d:
+                plan(d, "p1", "DONE", log=log + [line])
+                rc, out, n = guide(d)
+                check(f"CLOSED silences {name}", rc == 0 and n == ["NEXT: nothing pending"], out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "APPROVED", log=[close])
+        rc, out, n = guide(d)
+        check("CLOSED silences an unstarted plan", n == ["NEXT: nothing pending"], out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "IN PROGRESS", log=[close])
+        p = plan(d, "p2", "DRAFT", follows=".agents/plans/2026/11/25/p1.md")
+        rc, out, n = guide(d)
+        check("a follow-up of a closed unfinished plan is offered", n and n[-1] == f"NEXT: /smart-implement {p}", out)
+    for log in (opened, limit):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=log + [close], part="1 of 2", series="s")
+            p2 = plan(d, "p2", "DRAFT", part="2 of 2", series="s", follows=".agents/plans/2026/11/25/p1.md")
+            rc, out, n = guide(d)
+            check("a closed part still offers the next part", n and n[-1] == f"NEXT: /smart-implement {p2}", out)
+    for later in ("2026-11-26 09:00 QA: FAIL · 1 findings", "2026-11-26 09:00 QA-9 HIGH OPEN — y"):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=opened + [close, later])
+            rc, out, n = guide(d)
+            check("a later QA line reopens a closed plan", n and n[-1].startswith("NEXT: /smart-fix"), out)
+    for bad in ("2026-11-25 12:00 CLOSED:", "CLOSED: no time stamp", "2026-11-25 12:00 note: CLOSED: mention"):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=deferred + [bad])
+            rc, out, n = guide(d)
+            check(f"not a closing line: {bad}", n and n[-1].startswith("NEXT: /smart-plan"), out)
+    for log in (deferred, limit + ["2026-11-25 10:30 QA-2 and QA-3 FIXED-VERIFIED"]):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=log)
+            rc, out, n = guide(d)
+            check("follow-up items show the closing line", "NOTE:" in out and "CLOSED: <reason>" in out, out)
+
+
+def test_retro_recorded():
+    clean = [QA_LINE.replace("FAIL", "PASS")]
+    for rel, text, gone in (("CHANGELOG_FIXES.md", "| Log Keyword | x, APP-FEAT-001 |\n", True),
+                            ("handoffs/a.md", "# Work on app-feat-001.\n", True),
+                            ("CHANGELOG_FIXES.md", "APP-FEAT-0012 and XAPP-FEAT-001 and app-feat-001-slug\n", False),
+                            ("notes.md", "APP-FEAT-001\n", False)):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=clean)
+            write(d, rel, text)
+            rc, out, n = guide(d)
+            want = "NEXT: nothing pending" if gone else "NEXT: /smart-retro"
+            check(f"retro recorded in {rel}: {text!r}", rc == 0 and n and n[-1] == want, out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", ticket="none", log=clean)
+        write(d, "CHANGELOG_FIXES.md", "none\n")
+        rc, out, n = guide(d)
+        check("Ticket none still gets retro", n and n[-1] == "NEXT: /smart-retro", out)
+    with tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as outside:
+        plan(d, "p1", "DONE", log=clean)
+        Path(outside, "c.md").write_text("APP-FEAT-001\n")
+        Path(d, "CHANGELOG_FIXES.md").symlink_to(Path(outside, "c.md"))
+        rc, out, n = guide(d)
+        check("a record that leaves the project is not read", n and n[-1] == "NEXT: /smart-retro", out)
+
+
+def test_closed_review_fixes():
+    close = "2026-11-25 12:00 CLOSED: dropped"
+    parent = [QA_LINE, f"2026-11-25 10:00 QA-1 HIGH DEFERRED — x · [[{QA_REPORT}]]"]
+    a = ".agents/plans/2026/11/25/p1.md"
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=parent)
+        plan(d, "p2", "DRAFT", follows=a, log=[close])
+        rc, out, n = guide(d)
+        check("R-1 a closed unfinished follow-up carries nothing", n and n[-1].startswith("NEXT: /smart-plan"), out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=[QA_LINE.replace("FAIL", "PASS")], part="1 of 2", series="s")
+        plan(d, "p2", "DRAFT", part="2 of 2", series="s", follows=a, log=[close])
+        rc, out, n = guide(d)
+        check("R-2 a closed next part is not offered", n == ["NEXT: nothing pending"], out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "IN PROGRESS", part="1 of 2", series="s", log=[close])
+        p2 = plan(d, "p2", "DRAFT", part="2 of 2", series="s", follows=a)
+        rc, out, n = guide(d)
+        check("R-3 a closed unfinished part does not block the next", n == [f"NEXT: /smart-implement {p2}"], out)
+    for later in ("2026-11-26 09:00 approved (\"go\")", "2026-11-26 09:00 APP-FEAT-001-T2 done — x", "2026-11-26 09:00 T2 done — x"):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=[close, later])
+            rc, out, n = guide(d)
+            check(f"R-4 later work reopens: {later}", n and n[-1].startswith("NEXT: /smart-qa"), out)
+    with tempfile.TemporaryDirectory() as d:
+        plan(d, "p1", "DONE", log=[QA_LINE.replace("FAIL", "PASS")])
+        Path(d, "handoffs").mkdir()
+        Path(d, "handoffs", "loop.md").symlink_to("loop.md")
+        rc, out, n = guide(d)
+        check("R-5 a symlink loop does not crash", rc == 0 and n and n[-1] == "NEXT: /smart-retro", out)
+
+
+def test_failed_work_reopens():
+    close = "2026-11-25 12:00 CLOSED: dropped"
+    for later, reopens in (("T1 OWNER-VERIFY failed — broke", True), ("APP-FEAT-001-T2 BLOCKED — z", True),
+                           ("T1 OWNER-VERIFY done — reported by the user", False), ("Found: T1 BLOCKED before", False)):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=[close, f"2026-11-26 09:00 {later}"])
+            rc, out, n = guide(d)
+            check(f"QA-2 {later}", bool(n) and (n[-1] != "NEXT: nothing pending") == reopens, out)
+
+
+def test_unplanned_next_part():
+    a = ".agents/plans/2026/11/25/p1.md"
+    for series in ("s", None):
+        with tempfile.TemporaryDirectory() as d:
+            plan(d, "p1", "DONE", log=[QA_LINE.replace("FAIL", "PASS")], part="1 of 2", series=series or "s")
+            plan(d, "f", "DRAFT", follows=a, log=["2026-11-25 12:00 CLOSED: dropped"])
+            rc, out, n = guide(d)
+            check("N-1 a closed follow-up does not hide an unplanned part 2",
+                  n and n[-1].startswith("NEXT: /smart-plan"), out)
+
+
 def test_smart_pr_offers():
     import importlib.util
 
@@ -580,6 +702,43 @@ def test_smart_pr_offers():
             subprocess.run(["git", "init", "-q", "--bare"], cwd=bare, check=True)
             subprocess.run(["git", "remote", "add", "origin", str(bare)], cwd=d, check=True)
             subprocess.run(["git", "push", "-q", "origin", branch], cwd=d, check=True)
+
+    with tempfile.TemporaryDirectory() as s, tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as bare:
+        skill(s, "smart-pr", "---\nname: smart-pr\ndescription: Write a PR.\n---\n")
+        git_repo(d, branch="feature/app-feat-002-x", bare=bare)
+        Path(d, "a.txt").write_text("2\n")
+        subprocess.run(["git", "commit", "-qam", "work"], cwd=d, check=True)
+        plan(d, "p1", "DONE", log=[QA_LINE.replace("FAIL", "PASS")])
+        plan(d, "p2", "APPROVED", ticket="APP-FEAT-002")
+        rc, out = run("state", "--root", d, "--skills-dir", s)
+        check("another plan's branch never gives /smart-pr", rc == 0 and "/smart-pr" not in out, out)
+        plan(d, "p2", "DONE", ticket="APP-FEAT-002", log=[QA_LINE.replace("FAIL", "PASS")])
+        rc, out = run("state", "--root", d, "--skills-dir", s)
+        check("the branch's own plan gets /smart-pr", out.count("NEXT: /smart-pr") >= 1 and "p2.md\n   NEXT: /smart-pr" in out, out)
+
+    for branch in ("feature/APP-FEAT-001-v2-api", "feature/APP-FEAT-001-2fa-login", "fix/utf-8-names",
+                   "feature/upgrade-python-3"):
+        with tempfile.TemporaryDirectory() as s, tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as bare:
+            skill(s, "smart-pr", "---\nname: smart-pr\ndescription: Write a PR.\n---\n")
+            git_repo(d, branch=branch, bare=bare)
+            Path(d, "a.txt").write_text("2\n")
+            subprocess.run(["git", "commit", "-qam", "work"], cwd=d, check=True)
+            plan(d, "p1", "DONE", log=[QA_LINE.replace("FAIL", "PASS")])
+            rc, out = run("state", "--root", d, "--skills-dir", s)
+            check(f"R-6 N-2 the branch keeps /smart-pr: {branch}", "NEXT: /smart-pr" in out, out)
+
+    for branch, offered in (("feature/APP-FEAT-002-x", False), ("feature/app-feat-002-x", False),
+                            ("fix/unit-test-2", True), ("fix/utf-8-names", True),
+                            ("fix/http-test-404", True), ("chore/node-docs-2024", True), ("fix/e2e-test-100", True),
+                            ("fix/http-test-404-APP-FEAT-002", False)):
+        with tempfile.TemporaryDirectory() as s, tempfile.TemporaryDirectory() as d, tempfile.TemporaryDirectory() as bare:
+            skill(s, "smart-pr", "---\nname: smart-pr\ndescription: Write a PR.\n---\n")
+            git_repo(d, branch=branch, bare=bare)
+            Path(d, "a.txt").write_text("2\n")
+            subprocess.run(["git", "commit", "-qam", "work"], cwd=d, check=True)
+            plan(d, "p1", "DONE", log=[QA_LINE.replace("FAIL", "PASS")])
+            rc, out = run("state", "--root", d, "--skills-dir", s)
+            check(f"QA-1 ticket with no plan, {branch}", ("NEXT: /smart-pr" in out) == offered, out)
 
     clean_pass = [QA_LINE.replace("FAIL", "PASS")]
     follow_ups = [QA_LINE.replace("FAIL", "PASS WITH FOLLOW-UPS"),
@@ -669,6 +828,11 @@ def main():
     test_round2_fixes()
     test_round_limit()
     test_smart_pr_offers()
+    test_closed_line()
+    test_retro_recorded()
+    test_closed_review_fixes()
+    test_unplanned_next_part()
+    test_failed_work_reopens()
     if FAILS:
         print("\n".join(FAILS))
         return 1
