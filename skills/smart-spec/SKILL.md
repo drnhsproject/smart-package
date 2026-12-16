@@ -68,6 +68,7 @@ Remember what exists; never invent a path or command that was not found.
 |---|---|---|
 | `AGENTS.md`, `CLAUDE.md`, `.agents/AGENTS.md` | read it (the project's own rule index) | continue |
 | Glossary (`GLOSSARY.md`, `docs/glossary*`, `.agents/rules/*glossary*`) | use its words for every term in the Spec | use the words the code and the user use |
+| Rule files with IDs (`.agents/rules/*.md`) | list them with `grep -rE '(^|[^#])##[[:space:]]+[A-Z0-9]{2,6}-[0-9]{3}' .agents/rules/`; open the ones that touch this work | skip, say nothing |
 | ADR folder (`.agents/adr/`, `docs/adr/`) | grep it for decisions in the area; respect an ACCEPTED one | skip |
 | Rejected ideas (`.agents/out-of-scope/`) | grep it for the topic; say so in one line if the topic matches | skip |
 | Specs folder (`.agents/specs/`, else an existing `docs/specs/` or `specs/`) | save here, in dated folders; look for an open Spec on the same topic | create `.agents/specs/` |
@@ -85,7 +86,7 @@ Remember what exists; never invent a path or command that was not found.
 4. Ask about the real gaps only, at most 6 questions in total, one decision per question, independent
    questions in one call (at most 4). If the `smart-interview` skill is installed, hand it the gaps and use
    the decisions it returns; otherwise ask inline with `AskUserQuestion`. A gap the user leaves open becomes
-   an item under `Open questions` with your recommended answer, never a hidden guess. A gap that depends on an outside
+   an item under `Open questions` with your recommended answer (an authority gap: none, see Step 4), never a hidden guess. A gap that depends on an outside
    fact the project cannot answer (a library's documented behaviour, a standard, a price, a legal text): suggest
    `/smart-research <question>`, only when smart-research is installed (listed as available, or `../smart-research/SKILL.md` exists),
    and do not start it.
@@ -151,12 +152,13 @@ Follows: <optional earlier spec>
 ## Acceptance criteria
 ## Test approach
 ## Not covered
+## Rules
 ## Contract
 ## Open questions
 ```
 
 Each heading is written exactly as shown, once, with nothing after it on its line. The first six are
-required and the script checks them (case-sensitive); `Contract` and `Open questions` are optional. What
+required and the script checks them (case-sensitive); `Rules`, `Contract` and `Open questions` are optional. What
 goes under each:
 - **Why**: the problem, in the user's terms (2-5 lines).
 - **Outcome**: what is true when the work is done, seen from the user's side.
@@ -164,8 +166,10 @@ goes under each:
 - **Acceptance criteria**: `AC-1`, `AC-2`, ... each observable and testable by a person or a test.
 - **Test approach**: the seam, what to assert, the prior art found in Step 3.
 - **Not covered**: what this Spec leaves out, so nobody assumes it is included.
+- **Rules** (optional, only when Step 0 found rule files with IDs): one `- <ID>: <why it applies>` line per
+  rule this work must obey. Cite the ID; never copy the rule's text.
 - **Contract** (optional): inputs, outputs, formats, limits, error answers.
-- **Open questions** (optional): each with your recommended answer.
+- **Open questions** (optional): each with your recommended answer, except authority markers.
 
 Rules for the content:
 - Say *what*, never *where* or *how*: no file paths, no line numbers, no function names, no code. A short
@@ -175,6 +179,9 @@ Rules for the content:
   measurable statement. "Works well" is not a criterion. Number ids from 1 and never reuse one.
 - Every `REQ-n` is covered by at least one `AC-n`; every `AC-n` can fail.
 - Use the glossary's words (Step 0). Never coin a second name for a defined term.
+- An authority gap (who owns a state, who may change or approve it, what a business rule means) that nothing
+  settles is written `[NEEDS CLARIFICATION: <question>]` under `Open questions`, with no recommended answer.
+  Never guess it. Hand it to `smart-interview` as an authority decision (`--authority`).
 - Respect an ACCEPTED ADR in the area; when the Spec needs to differ, say so under `Open questions`.
 - Size to the work: a small change gets two or three criteria, not a dozen.
 
@@ -245,7 +252,8 @@ Spec is `APPROVED` or `DONE`, a change is a new Spec with `Follows:` (Step 6). A
 
 - Cite a file, a line, or a function in the Spec, or write the plan's job (steps, tasks, files).
 - Ask the user something the code, the glossary, or an ADR already answers.
-- Leave a guess hidden: an unsettled choice goes under `Open questions` with a recommended answer.
+- Leave a guess hidden: an unsettled choice goes under `Open questions` with a recommended answer
+  (an authority marker: none).
 - Set a status by hand, or mark a Spec `APPROVED` or `DONE` without the user's word or a finished plan.
 - Write anything outside the Spec and the one opt-in rejected-idea note.
 - Claim a check passed that the script did not print.

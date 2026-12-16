@@ -176,6 +176,16 @@ The script also works on its own: `guard-check.py rules [--rules DIR]` and
 `guard-check.py check ARTIFACT [--from FILE] [--rules DIR] [--trace]`. Exit codes: 0 OK, 1 FAIL, 2 bad usage,
 3 BLOCKED (no rules or no artifact). Optional: install it with `--skill smart-guard`.
 
+With rule files in place, the other skills carry the IDs along. A project without them sees no change.
+
+- `smart-spec` lists the rules the work must obey under an optional `## Rules` heading; `smart-plan` starts each
+  `Rules applied` line with the ID and offers `/smart-guard <plan>`.
+- A question only a human may answer is written `[NEEDS CLARIFICATION: <question>]` with no recommendation.
+  `smart-interview` takes it as an `--authority` decision: it cannot be settled as `assumed`, even at the
+  question cap, and stays open as "needs a human decision".
+- `smart-implement` runs the guard script before it starts, and only when `smart-guard` is installed and
+  `.agents/rules/` holds rules with IDs. A `FAIL` stops the run; revise the plan and run it again.
+
 ## smart-retro
 
 ```

@@ -93,6 +93,11 @@ def main():
     check("QA-1 a spec saved with a UTF-8 BOM is read", rc == 0, out)
     rc, out = run(GOOD.replace("- AC-2:", "- ac-2:"))
     check("QA-2 a lowercase ac id is reported, not ignored", rc == 1 and "ac-2" in out.lower() and "AC-n" in out, out)
+    ruled = GOOD + "\n## Rules\n- BC-003: a refund changes a paid invoice.\n"
+    rc, out = run(ruled)
+    check("rules section accepted", rc == 0, out)
+    rc, out = run(ruled + "\n## Rules\n- BC-004: again\n")
+    check("duplicate rules section fails", rc == 1 and "## Rules" in out, out)
     rc, out = run("# Plan: not a spec\nStatus: DRAFT · Ticket: none\n")
     check("not a spec title fails", rc == 1 and "Spec" in out, out)
     r = subprocess.run([sys.executable, "-I", str(SCRIPT), "--help"], capture_output=True, text=True)

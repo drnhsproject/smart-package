@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `SMARTPLAN-FEAT-GUARD-001`, part 2 of 2: rule IDs travel through the workflow. `smart-spec` has an optional
+  `## Rules` heading (at most once) and `smart-plan` cites rules by ID. `smart-interview` gains `--authority`:
+  such a decision cannot be `assumed` (test `evals/test-interview.py`). `smart-implement` stops when the
+  `smart-guard` script fails on the plan, only with `smart-guard` installed and rules with IDs present.
 - New optional skill `smart-guard` (`SMARTPLAN-FEAT-GUARD-001`, part 1 of 2): checks one artifact against named
   rules (`## <ID> — <title>` in `.agents/rules/`) and saves one report under `.agents/guard/`. It never edits the
   artifact and never resolves an open question. Script `smart-guard/scripts/guard-check.py` (`rules`, `check`) with

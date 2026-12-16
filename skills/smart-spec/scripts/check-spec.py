@@ -7,6 +7,7 @@ Proves what a script can prove:
   - the title line `# Spec: <title>`
   - header: `Status` is DRAFT, APPROVED or DONE; `Ticket` is present (`Ticket: none` is allowed)
   - the required headings, each exactly once: Why, Outcome, Behaviour, Acceptance criteria, Test approach, Not covered
+  - the optional heading Rules, at most once
   - Acceptance criteria hold at least one `- AC-n:` list line and no `AC-n` twice; a line that mentions an
     AC id any other way (a table row, a lowercase `ac-2`) fails; plain prose and `###` group headings are allowed
   - no `file:line` citation outside a code fence (a Spec says what, never where); it recognises a path
@@ -74,8 +75,8 @@ def main():
         m = None if fence else re.match(r"^##\s+(.+?)\s*$", ln)
         if m and not ln.startswith("###"):
             cur = m.group(1)
-            if cur in sections and cur in REQUIRED:
-                fail("sections", f"`## {cur}` is repeated; each required heading appears once")
+            if cur in sections and cur in (*REQUIRED, "Rules"):
+                fail("sections", f"`## {cur}` is repeated; write each heading once")
             sections[cur] = []
         elif cur is not None:
             sections[cur].append(("fence " if fence else "") + ln)
