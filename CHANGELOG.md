@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 1.3.0 (2026-12-16)
+
+- `smart-implement`, `smart-fix`, `smart-pr` (`SMARTPLAN-FIX-SEC-001`): tighten `scope-trace.py` snapshot
+  permissions (`0700`/`0600`), record hash-only metadata (`copied: false`) for 16 credential file patterns
+  instead of copying them to temp storage, add validated `cleanup --snapshot` subcommand wired into
+  closeout steps (Snyk `E004`), and replace `git remote -v` with `git remote` in `smart-pr` manual fallback
+  (Snyk `W007`). Regression tests in `evals/test-scope-trace.py`.
 - `SMARTPLAN-FEAT-GUARD-001`, part 2 of 2: rule IDs travel through the workflow. `smart-spec` has an optional
   `## Rules` heading (at most once) and `smart-plan` cites rules by ID. `smart-interview` gains `--authority`:
   such a decision cannot be `assumed` (test `evals/test-interview.py`). `smart-implement` stops when the

@@ -12,7 +12,7 @@
 | Verifikasi | `evals/test-scope-trace.py` OK, `cmp` identik, `evals/test-pr-tools.py` OK (4m23s), `scope trace` 34/34 mapped (0 unmapped), QA 1 putaran fix (`QA-1 FIXED-VERIFIED`), recheck PASS (`0 findings`). **PENDING verification**: pemindaian ulang `uvx snyk-agent-scan@latest --skills ./skills` dan `skills.sh` setelah push (terkait sejarah Snyk `W007` di Fix #10). |
 | Pelajaran | Melewati salinan berkas kredensial di `snapshot` tanpa menyamakan cabang `else` (berkas terhapus/broken symlink) di `trace` memicu false `UNMAPPED`; subcommand `cleanup` bervalidasi lebih aman daripada instruksi `rm -rf` di `SKILL.md`. |
 | Log Keyword | SMARTPLAN-FIX-SEC-001, E004, W007, Snyk, `scope-trace.py`, `cleanup`, `git remote` |
-| Deploy | BELUM DIRILIS: perubahan belum di-commit; rilis `1.3.0` menunggu verifikasi ulang Snyk. |
+| Deploy | Dirilis di `v1.3.0` (2026-12-16); verifikasi ulang Snyk masih pending. |
 
 ### Fix #11 — smart-guide terus menyarankan langkah yang sudah selesai
 
