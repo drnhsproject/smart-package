@@ -76,6 +76,28 @@ def main():
         rc, out = run("record", f)
         check("stdin question kept verbatim", f"[NEEDS CLARIFICATION: {text}]" in out, out)
 
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "s.json"
+        run("init", f)
+        run("add", f, "A", "-", "--authority", stdin="who may\ncancel  it?\n")
+        run("add", f, "B", "-", "--authority", stdin="[NEEDS CLARIFICATION: who owns [admin] state?]\n")
+        rc, out = run("record", f)
+        check("QA-2 question normalised", "[NEEDS CLARIFICATION: who may cancel  it?]\n" in out
+              and "[NEEDS CLARIFICATION: who owns [admin] state?]\n" in out
+              and "CLARIFICATION: [NEEDS" not in out, out)
+        rc, out = run("add", f, "C", "-", stdin="[NEEDS CLARIFICATION: ]\n")
+        check("QA-2 empty marker refused", rc == 2, out)
+        run("add", f, "H", "-", "--authority", stdin="[NEEDS CLARIFICATION] who pays?\n")
+        rc, out = run("record", f)
+        check("QA-2 bare marker prefix stripped", "[NEEDS CLARIFICATION: who pays?]\n" in out, out)
+        run("add", f, "E", "then?", "--needs", "F")
+        run("add", f, "G", "after?", "--needs", "E")
+        for i in ("E", "G"):
+            rc, out = run("settle", f, i, "--answer", "y", "--source", "assumed")
+            check(f"QA-3 assumed refused with unknown dependency ({i})", rc == 2 and "F" in out, out)
+        rc, out = run("settle", f, "E", "--answer", "y", "--source", "user")
+        check("QA-3 a user answer still settles", rc == 0, out)
+
     if FAILS:
         print("\n".join(FAILS))
         print(f"{len(FAILS)} failure(s)")

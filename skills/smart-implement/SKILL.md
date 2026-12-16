@@ -470,7 +470,8 @@ state in the plan's Execution log first.
 
 5. **Rule guard FAIL** (Step 2). Show every `FAIL` line, log `guard · FAIL <n>`, and change no code. Tell the
    user to run `/smart-guard <plan>` for the full report. Options: revise the plan with `smart-plan` / cancel.
-   There is no continue: run the guard again after the revision.
+   There is no continue: run the guard again after the revision. When a `FAIL` line names a rule file (for
+   example `duplicate id`), the plan is not at fault: tell the user to fix that rule file, then run again.
 
 Every "continue past red" decision is logged as a scope deviation with who decided.
 

@@ -24,6 +24,7 @@ Exit codes: 0 ok, 2 bad input, 3 open decisions but none ready (blocked or cycli
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 
@@ -92,9 +93,34 @@ def waiting_on_human(state):
         held |= more
 
 
+def missing_needs(state, did):
+    """IDs that `did` needs, directly or through other decisions, and that are not added yet."""
+    seen, todo, missing = set(), [did], []
+    while todo:
+        cur = todo.pop()
+        if cur in seen:
+            continue
+        seen.add(cur)
+        d = find(state, cur)
+        if d:
+            todo.extend(d["needs"])
+        else:
+            missing.append(cur)
+    return sorted(missing)
+
+
 def row(d):
     rec = "needs a human decision" if d.get("authority") else d["rec"] or "(no recommendation)"
     return f"{d['id']}\t{rec}\t{d['question']}"
+
+
+def one_line(question):
+    """The bare question on one line, so `record` can wrap it in exactly one marker."""
+    line = " ".join(part.strip() for part in question.splitlines()).strip()
+    pasted = re.fullmatch(r"\[NEEDS CLARIFICATION:(.*)\]", line)
+    if pasted:
+        return pasted.group(1).strip()
+    return re.sub(r"^\[NEEDS CLARIFICATION\]", "", line).strip()
 
 
 def cmd_init(a):
@@ -113,7 +139,7 @@ def cmd_add(a):
     needs = [n for n in (a.needs or "").split(",") if n]
     if a.id in needs:
         die(f"{a.id} cannot depend on itself")
-    question = sys.stdin.read().strip() if a.question == "-" else a.question
+    question = one_line(sys.stdin.read() if a.question == "-" else a.question)
     if not question:
         die("the question is empty")
     s["decisions"].append({"id": a.id, "question": question, "needs": needs,
@@ -161,6 +187,8 @@ def cmd_settle(a):
         die(f"{a.id} is already settled; settling twice hides a changed answer")
     if a.source == "evidence" and not a.ref:
         die("source evidence needs --ref FILE:LINE (or the earlier message it came from)")
+    if a.source == "assumed" and missing_needs(s, a.id):
+        die(f"{a.id} needs {', '.join(missing_needs(s, a.id))}, not added yet; add it before assuming anything")
     if a.source == "assumed" and a.id in waiting_on_human(s):
         die(f"{a.id} is, or depends on, a decision that needs a human; it cannot be assumed. Ask or leave it open")
     d.update(status="settled", answer=a.answer, source=a.source, ref=a.ref or "")
