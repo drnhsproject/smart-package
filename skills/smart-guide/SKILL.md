@@ -75,6 +75,10 @@ State, in this order: the command, why, and the one alternative that matters. Ad
 touched within the same minute, name both and let the user choose; never pick one silently. The rule table the
 script applies is fixed, so the same files always give the same answer.
 
+Three records stop a suggestion: a `YYYY-MM-DD HH:MM CLOSED: <reason>` line in a plan's Execution log (after its
+last QA or implementation line), a branch name that holds another ticket (no `/smart-pr` for this plan), and the ticket in
+`CHANGELOG_FIXES.md` or `handoffs/` (no `/smart-retro`). Never write the `CLOSED:` line yourself.
+
 ## Step 3 — Stop
 
 End with the answer and a numbered choice, real commands filled in:

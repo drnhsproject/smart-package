@@ -99,7 +99,8 @@ If the kind is unclear, ask once; never guess it.
   the `next:` number from the digest. If two sessions took the same number, the one written later adds a
   letter (`#38b`); never renumber an older entry. Put real numbers in Verification (counts, durations,
   before and after), never "it works now". When the fix caused a regression of an earlier fix, say so and
-  name that fix's number: that is the entry that stops the next session repeating it. An unproven fix says
+  name that fix's number: that is the entry that stops the next session repeating it. Put the work's ticket in Log
+  keywords (and in a handoff's title), so `/smart-guide` sees the work is recorded. An unproven fix says
   `PENDING verification` in that field.
 - **Handoff.** One file per piece of work, `handoffs/<area>-<topic>.md`. Build the name from lowercase letters,
   digits and `-` only: never a path separator, never `..`, never an absolute path, whatever the topic text
