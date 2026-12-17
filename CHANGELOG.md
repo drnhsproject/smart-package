@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.4.0 (2026-12-17)
+
+- `smart-qa`, `smart-guard` (`SMARTPLAN-FEAT-QA-001`): evaluate implemented code per named rule ID (`BC-###`,
+  `AR-###`) in `smart-qa` (plan-cited IDs plus relevant `Applies: code` or omitted-`Applies:` rules) with an
+  optional `## Rules check` table validated by `skills/smart-qa/scripts/check-qa.py` (`MET` and `VIOLATED` rows
+  require `file:line` evidence; `VIOLATED` rules become QA findings with the rule's `Severity:`). Widened
+  `Applies:` in `skills/smart-guard/scripts/guard-check.py` to accept `spec, plan, code`. Regression tests in
+  `evals/test-check-qa.py` and `evals/test-guard-check.py`.
+
 ## 1.3.1 (2026-12-16)
 
 - `smart-pr`: rename `SECRETS` constant to `LEAK_PATTERNS` in `skills/smart-pr/scripts/pr-tools.py` so Snyk Agent Scan's `KeywordDetector` does not falsely redact the regex list definition and flag `smart-pr` as High Risk (`600/1000`). Verified locally with `uvx snyk-agent-scan@latest --skills ./skills` (11/12 skills 0 risk, 1 Low).
