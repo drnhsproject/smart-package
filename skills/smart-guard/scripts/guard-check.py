@@ -8,7 +8,7 @@ A rule is a heading in any `.md` file under DIR (default `.agents/rules`):
 
   ## <ID> — <title>          ID: 2 to 6 uppercase letters or digits, a hyphen, 3 digits (BC-003)
   Severity: CRITICAL|HIGH|MEDIUM|LOW     optional, default HIGH
-  Applies: spec, plan                    optional
+  Applies: spec, plan, code              optional
   Authority: human                       optional
   Forbidden: phrase | phrase             optional
   Prefer: text                           optional
@@ -52,7 +52,7 @@ TASK = re.compile(r"^\s*[-*]\s+\[[ xX]\]\s")
 AC = re.compile(r"(?<![\w-])AC-\d+(?![\w-])")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
-KINDS = ("spec", "plan")
+KINDS = ("spec", "plan", "code")
 
 
 def bare_kept(lines):
@@ -141,7 +141,7 @@ def load_rules(folder):
             if key == "Applies":
                 bad = [v.strip() for v in value.split(",") if v.strip() not in KINDS]
                 if bad:
-                    problems.append(f"FAIL applies: {path}:{n} `{', '.join(bad)}` is not spec or plan")
+                    problems.append(f"FAIL applies: {path}:{n} `{', '.join(bad)}` is not spec, plan or code")
             rule[key] = value
     if not rules:
         blocked(f"no rule found under {folder}; write each rule as a heading `{SHAPE}`, for example "

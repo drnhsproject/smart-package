@@ -161,7 +161,7 @@ only a clean script. The forbidden-phrase scan only lists candidates. The report
 
 Rule file contract. Rules live in `.agents/rules/` (any `.md` with rule headings). A rule is a level-2 heading
 `## <ID> — <title>` where `<ID>` is 2 to 6 uppercase letters or digits, a hyphen and 3 digits. Optional lines
-directly under it: `Severity: CRITICAL|HIGH|MEDIUM|LOW` (default HIGH), `Applies: spec, plan`,
+directly under it: `Severity: CRITICAL|HIGH|MEDIUM|LOW` (default HIGH), `Applies: spec, plan, code`,
 `Authority: human`, `Forbidden: phrase | phrase`, `Prefer: text`. IDs must be unique across all rule files.
 
 ```markdown
@@ -302,6 +302,12 @@ Flow: Locate → Scope → Baseline → Test → Security → Regression → Liv
   `MET`, `NOT MET` or `NOT TESTED`; a `NOT MET` criterion becomes a finding and makes the verdict `FAIL`. A
   plan without a Spec is tested exactly as before. `smart-qa` carries its own copy of `ticket-tools.py`
   (identical to the one in `smart-plan`) to find the Spec.
+- **Checks implemented code per rule ID** when the project has named rules (`## <ID> — <title>`, such as
+  `BC-003` or `AR-001`). It evaluates every rule ID cited in the plan plus any relevant `Applies: code`
+  (or omitted `Applies:`) rule against the changed code and records one row per rule in an optional
+  `## Rules check` table (`MET`, `VIOLATED`, `N/A`, or `NOT TESTED`) with `file:line` evidence. Each
+  `VIOLATED` rule becomes a finding under `## Findings` with the rule's own `Severity:`. Projects without
+  named rules are tested as before.
 - **Never edits product code.** Fixes go back through `smart-plan` → `smart-implement`.
 - **Logins are not skipped silently.** It uses a local test setup, or a session you pass in the
   `QA_SESSION_COOKIE` environment variable (never pasted in chat). Without either, those checks

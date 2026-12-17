@@ -55,8 +55,10 @@ def rules_tests():
     check("duplicate id across files", rc == 1 and "billing.md" in out and "other.md" in out and "BC-003" in out, out)
     rc, out = run({".agents/rules/a.md": "## BC-001 — x\nSeverity: URGENT\n"}, "rules")
     check("bad severity", rc == 1 and "URGENT" in out, out)
-    rc, out = run({".agents/rules/a.md": "## BC-001 — x\nApplies: spec, code\n"}, "rules")
-    check("bad applies", rc == 1 and "code" in out, out)
+    rc, out = run({".agents/rules/a.md": "## BC-001 — x\nApplies: spec, plan, code\n## AR-001 — y\nApplies: code\n"}, "rules")
+    check("applies code accepted", rc == 0 and "applies: spec, plan, code" in out and "applies: code" in out, out)
+    rc, out = run({".agents/rules/a.md": "## BC-001 — x\nApplies: spec, deploy\n"}, "rules")
+    check("bad applies", rc == 1 and "deploy" in out and "spec, plan or code" in out, out)
     rc, out = run({".agents/rules/a.md": "### BC-001 - wrong heading shape\n"}, "rules")
     check("no rules is blocked and prints the heading shape", rc == 3 and "## <ID> — <title>" in out
           and "RESULT: BLOCKED" in out, out)

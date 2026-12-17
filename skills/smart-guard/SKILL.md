@@ -75,7 +75,7 @@ Run it from the project root. A rule is written like this, in any `.md` file of 
 ```
 ## BC-003 — Invoices are immutable
 Severity: CRITICAL
-Applies: spec, plan
+Applies: spec, plan, code
 Authority: human
 Forbidden: edit the invoice | overwrite the invoice
 Prefer: issue a credit note
