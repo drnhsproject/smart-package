@@ -262,7 +262,53 @@ def test_ticketed_short_blocked_by():
         )
 
 
+def waves_of(d, tasks, ticket="none"):
+    rc, out, err = run(write(d, "w.md", make_plan(tasks, ticket=ticket)), "--json")
+    data = json.loads(out) if rc == 0 and out.strip() else {}
+    return rc, [[t["id"] for t in w] for w in data.get("waves", [])], err
+
+
+def test_conservative_overlap():
+    cases = {
+        "dir vs file inside": ("`src/api/`", "`src/api/user.py`"),
+        "full path vs basename": ("`skills/x/backend.sh`", "`backend.sh`"),
+        "glob vs file inside": ("`src/api/*.py`", "`src/api/user.py`"),
+    }
+    with tempfile.TemporaryDirectory() as d:
+        for name, (a, b) in cases.items():
+            _, waves, err = waves_of(d, f"- [ ] T1 a — {a} · Accept: ok\n- [ ] T2 b — {b} · Accept: ok\n")
+            check(f"{name} serialized", waves == [["T1"], ["T2"]], f"{waves} {err}")
+        _, waves, err = waves_of(d, "- [ ] T1 a — `src/api` · Accept: ok\n- [ ] T2 b — `src/apix/a.py` · Accept: ok\n")
+        check("sibling prefix is not overlap", waves == [["T1", "T2"]], f"{waves} {err}")
+        _, waves, err = waves_of(d, "- [ ] T1 a — `a.py` · Accept: ok\n- [ ] T2 change schema · Accept: ok\n- [ ] T3 c — `c.py` · Accept: ok\n")
+        check("task without files runs alone", waves == [["T1", "T3"], ["T2"]], f"{waves} {err}")
+        _, waves, err = waves_of(d, "- [ ] T1 change schema · Accept: ok\n- [ ] T2 use it · Accept: ok\n")
+        check("two tasks without files serialized", waves == [["T1"], ["T2"]], f"{waves} {err}")
+
+
+def test_bad_dependencies_exit_2():
+    with tempfile.TemporaryDirectory() as d:
+        base = "- [ ] T1 a — a.py · Accept: ok\n- [ ] T2 b — b.py · Accept: ok\n"
+        for name, dep in (("unknown id", "T9"), ("hyphen range", "T1-T2"), ("dot range", "T1..T2")):
+            rc, _, err = waves_of(d, base + f"- [ ] T3 c — c.py · Accept: ok · BLOCKED_BY: {dep}\n")
+            check(f"{name} exits 2", rc == 2 and "BLOCKED_BY" in err, f"rc={rc} err={err}")
+        rc, _, err = waves_of(d, "- [ ] ABC-1-T1 a — a.py · Accept: ok · BLOCKED_BY: ABC-1-T9\n", ticket="ABC-1")
+        check("unknown ticketed id exits 2", rc == 2, f"rc={rc} err={err}")
+
+
+def test_earlier_part_dependency_allowed():
+    with tempfile.TemporaryDirectory() as d:
+        plan = make_plan("- [ ] T9 a — a.py · Accept: ok · BLOCKED_BY: T1\n").replace("Run reference: x", "Part: 2 of 2")
+        rc, _, err = run(write(d, "p.md", plan))
+        check("dependency on an earlier part is allowed", rc == 0, f"rc={rc} err={err}")
+        rc, _, err = run(write(d, "q.md", plan.replace("BLOCKED_BY: T1", "BLOCKED_BY: T12")))
+        check("later unknown id in a part still exits 2", rc == 2, f"rc={rc} err={err}")
+
+
 def main():
+    test_earlier_part_dependency_allowed()
+    test_conservative_overlap()
+    test_bad_dependencies_exit_2()
     test_parallel_independent_tasks()
     test_blocked_by_waves()
     test_file_overlap_guard()

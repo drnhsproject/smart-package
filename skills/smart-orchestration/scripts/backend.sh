@@ -208,6 +208,32 @@ tmux_target() {
   echo "$(tmux_session):$1"
 }
 
+# A heuristic over the visible screen: tmux cannot report that a CLI waits for approval.
+tmux_dialog() {
+  tmux capture-pane -p -t "$1" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -n 15 \
+    | grep -qiE 'trust (this folder|the files|the contents)|one you trust|do you want to (proceed|make this edit|create|allow)|^[^[:alnum:]]*(>|❯|›) *1\. *yes|\[y/n\]|\(y/n\)|allow (this )?(command|tool|execution)\?'
+}
+
+# Epoch seconds of the last output in the worker's window.
+tmux_activity() {
+  tmux display-message -p -t "$1" '#{window_activity}' 2>/dev/null
+}
+
+# Wait until a new pane has drawn and gone quiet, so a late dialog is visible before typing.
+tmux_settle() {
+  local target=$1 limit=${DELEGATE_TMUX_SETTLE:-30} i=0 last
+  while [ "$i" -lt "$limit" ]; do
+    last=$(tmux_activity "$target") || return 0
+    if tmux capture-pane -p -t "$target" 2>/dev/null | grep -q '[^[:space:]]' \
+      && [ $(($(date +%s) - ${last:-0})) -ge 2 ]; then
+      return 0
+    fi
+    sleep 1
+    i=$((i + 1))
+  done
+  tmux capture-pane -p -t "$target" 2>/dev/null | grep -q '[^[:space:]]'
+}
+
 tmux_self_id() {
   if [ -n "${TMUX_PANE:-}" ]; then
     echo "$TMUX_PANE"
@@ -240,6 +266,10 @@ tmux_start() {
 tmux_prompt() {
   local name=${1:?worker name} text=${2:?prompt text} target
   target=$(tmux_target "$name")
+  tmux_settle "$target" || die "worker '$name' has drawn nothing yet; nothing was sent"
+  if tmux_dialog "$target"; then
+    die "agent_blocked: '$name' shows an approval or trust dialog; nothing was sent"
+  fi
   tmux send-keys -t "$target" -l -- "$text" || die "tmux send-keys failed"
   tmux send-keys -t "$target" Enter || die "tmux send-keys Enter failed"
 }
@@ -248,7 +278,16 @@ tmux_status() {
   local name=${1:?worker name} dead
   dead=$(tmux list-panes -t "$(tmux_target "$name")" -F '#{pane_dead}' 2>/dev/null | head -n 1) || return 1
   [ -n "$dead" ] && [ "$dead" != "1" ] || return 1
-  echo "idle 1"
+  local target last
+  target=$(tmux_target "$name")
+  last=$(tmux_activity "$target")
+  if tmux_dialog "$target"; then
+    echo "blocked ${last:-1}"
+  elif [ $(($(date +%s) - ${last:-0})) -lt "${DELEGATE_TMUX_IDLE:-30}" ]; then
+    echo "working 1"
+  else
+    echo "idle 1"
+  fi
 }
 
 tmux_read() {
@@ -303,6 +342,13 @@ shell_start() {
 shell_prompt() {
   local name=${1:?worker name} text=${2:?prompt text} wt kind old_pid
   wt=$(shell_wt "$name") || die "unknown shell worker '$name'"
+  # Each headless prompt is a new process that remembers nothing, so follow-ups carry the brief.
+  if [ -f "$wt/.delegate/brief.md" ]; then
+    case "$text" in
+      *.delegate/brief.md*) ;;
+      *) text="Read .delegate/brief.md first; its rules still apply. Then: $text" ;;
+    esac
+  fi
   [ -f "$wt/.delegate/worker.cmd" ] || die "missing worker.cmd for '$name'"
   if [ -f "$wt/.delegate/worker.pid" ]; then
     old_pid=$(cat "$wt/.delegate/worker.pid" 2>/dev/null || true)
@@ -339,7 +385,8 @@ shell_status() {
   [ -f "$wt/.delegate/worker.pid" ] || return 1
   pid=$(cat "$wt/.delegate/worker.pid" 2>/dev/null || true)
   [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
-  echo "idle 1"
+  # A headless worker has no idle prompt: while the process lives, it is working.
+  echo "working 1"
 }
 
 shell_read() {
