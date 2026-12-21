@@ -69,6 +69,7 @@ you resume from the plan file when the user says "continue".
 /smart-implement ABC-123                execute the open plan of that ticket
 /smart-implement                       execute the plan just delivered, or the only open one
 /smart-implement <plan> --task=T3      one task (and any BLOCKED_BY it needs) only
+/smart-implement <plan> --parallel     execute independent tasks in parallel waves via smart-orchestration (falls back to serial on SERIAL_ONLY)
 /smart-implement <plan> --dry-run      run Steps 1–2 only, change nothing, report what would happen
 /smart-implement <plan> --skip-review  skip Step 6 (recorded in the log)
 /smart-implement <plan> --reviewer-model=<tier>  model for the Step 6 reviewer: opus | sonnet | haiku | fable
@@ -197,8 +198,17 @@ An `IN PROGRESS` plan keeps its status.
 
 ## Step 4 — Execute, one task at a time
 
-Set `Status: IN PROGRESS` before the first edit. Then, per task, in dependency order
-(`BLOCKED_BY` first; otherwise top to bottom; `--task` limits the set):
+Serial execution is the default. Set `Status: IN PROGRESS` before the first edit.
+
+**Parallel waves (`--parallel`, optional `smart-orchestration` hook).** Before running tasks:
+- If `--parallel` was passed and `../smart-orchestration/SKILL.md` (or `../smart-orchestration/scripts/plan-waves.py`) is absent next to this skill's folder: say so in one line and continue with normal serial Step 4 (never fail the run).
+- When `../smart-orchestration/scripts/plan-waves.py` exists next to this skill's folder:
+  - With `--parallel`: run `python3 -I '<smart-orchestration folder>/scripts/plan-waves.py' '<plan>' [--task=<id>]`. If it exits 2 (invalid plan or dependency cycle), stop and show the error.
+    - If output starts with `SERIAL_ONLY`: log in one line why tasks cannot run in parallel (dependencies or file overlap), do not spawn worktrees, and run normal serial Step 4.
+    - If output starts with `PARALLEL`: delegate **only** Step 4 to `smart-orchestration` (Propose → Approve → Dispatch → Collect → Integrate per wave). `smart-implement` keeps full ownership of Steps 1–3, ticking tasks (`- [x]`) and updating the Execution log only after coordinator `Verify` passes on the integrated result, and Steps 5–8 (`scope-trace.py`, independent Review, Closeout, Stop). Workers never edit the plan file.
+  - Without `--parallel`: serial execution remains the default; if `plan-waves.py` is present and reports `PARALLEL` (optional check), you may mention in one line before Step 4 that parallel waves are available via `--parallel` or `/smart-orchestration`, without forcing it or blocking the run.
+
+For serial execution, per task, in dependency order (`BLOCKED_BY` first; otherwise top to bottom; `--task` limits the set):
 
 1. Read the files the task names (ranges, not whole large files) and the code to reuse that
    the plan lists. Reuse it; do not write a second version.
