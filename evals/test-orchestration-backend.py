@@ -132,7 +132,7 @@ def test_shell_lifecycle_without_mapfile():
         check("shell prompt succeeds under /bin/bash without mapfile", rc == 0, f"rc={rc} out={out!r}")
 
         rc, out = run_backend(["status", "w1"], home, extra_env=env)
-        check("shell status reports running worker", rc == 0 and out == "idle 1", f"rc={rc} out={out!r}")
+        check("shell status reports running worker", rc == 0 and out == "working 1", f"rc={rc} out={out!r}")
 
         # Wait briefly for background worker to flush its initial line.
         out = ""
@@ -213,7 +213,80 @@ def test_watch_timeout_on_growing_report():
         check("watch.sh exits REPORT on stable report", p2.returncode == 0 and p2.stdout.strip() == "REPORT", f"rc={p2.returncode} out={p2.stdout!r}")
 
 
+def test_shell_followup_keeps_brief():
+    with tempfile.TemporaryDirectory() as home:
+        home_p = Path(home)
+        wt = home_p / "wt"
+        (wt / ".delegate").mkdir(parents=True)
+        (wt / ".delegate" / "brief.md").write_text("rules\n")
+        bin_dir = home_p / "bin"
+        bin_dir.mkdir()
+        fake = bin_dir / "fake-agent"
+        fake.write_text('#!/bin/sh\necho "args:$*"\n')
+        fake.chmod(0o755)
+        env = {"DELEGATE_BACKEND": "shell", "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}"}
+        run_backend(["start", "w1", str(wt), "fake-agent"], home, extra_env=env)
+        for text in ("Read .delegate/fix.md and do it.", "continue"):
+            run_backend(["prompt", "w1", text], home, extra_env=env)
+            want = f"Read .delegate/brief.md first; its rules still apply. Then: {text}"
+            log = ""
+            for _ in range(20):
+                log = (wt / ".delegate" / "worker.log").read_text()
+                if want in log:
+                    break
+                time.sleep(0.1)
+            check(f"headless follow-up {text!r} carries the brief", want in log, log)
+
+
+def test_tmux_status_and_dialog():
+    if not shutil.which("tmux"):
+        return
+    # Short /tmp path: a tmux socket path has a small length limit. Private server.
+    with tempfile.TemporaryDirectory(dir="/tmp") as home:
+        home_p = Path(home)
+        bin_dir = home_p / "bin"
+        bin_dir.mkdir()
+        scripts = {
+            "busy-agent": "#!/bin/sh\nwhile :; do date +%s; sleep 1; done\n",
+            "quiet-agent": "#!/bin/sh\necho ready\nsleep 60\n",
+            "dialog-agent": "#!/bin/sh\necho 'Do you trust the files in this folder?'\n"
+                            "echo '> 1. Yes, proceed'\nread x\necho ANSWERED\nsleep 60\n",
+        }
+        for name, body in scripts.items():
+            (bin_dir / name).write_text(body)
+            (bin_dir / name).chmod(0o755)
+        env = {
+            "DELEGATE_BACKEND": "tmux",
+            "TMUX_TMPDIR": home,
+            "DELEGATE_TMUX_IDLE": "3",
+            "DELEGATE_TMUX_SETTLE": "8",
+            "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+        }
+        try:
+            for name in ("busy", "quiet", "dialog"):
+                rc, out = run_backend(["start", name, home, f"{name}-agent"], home, extra_env=env)
+                check(f"tmux start {name}", rc == 0, out)
+            time.sleep(5)
+            rc, out = run_backend(["status", "busy"], home, extra_env=env)
+            check("tmux busy worker is working", out.startswith("working "), out)
+            rc, out = run_backend(["status", "quiet"], home, extra_env=env)
+            check("tmux quiet worker is idle", out.startswith("idle "), out)
+            rc, out = run_backend(["status", "dialog"], home, extra_env=env)
+            check("tmux dialog is blocked", out.startswith("blocked "), out)
+            rc, out = run_backend(["prompt", "dialog", "hello"], home, extra_env=env)
+            check("tmux prompt refuses a dialog", rc != 0 and "agent_blocked" in out, f"rc={rc} out={out!r}")
+            time.sleep(0.5)
+            rc, out = run_backend(["read", "dialog"], home, extra_env=env)
+            check("tmux dialog was not answered", "ANSWERED" not in out and "hello" not in out, out)
+            rc, out = run_backend(["prompt", "quiet", "hello"], home, extra_env=env)
+            check("tmux prompt reaches a ready worker", rc == 0, out)
+        finally:
+            subprocess.run(["tmux", "kill-server"], env=make_env(home, env), capture_output=True)
+
+
 def main():
+    test_shell_followup_keeps_brief()
+    test_tmux_status_and_dialog()
     test_scripts_exist()
     test_config_primary()
     test_config_fallback_to_mandor_agent()

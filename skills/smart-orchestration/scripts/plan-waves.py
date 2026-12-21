@@ -149,14 +149,46 @@ def extract_blocked_by(rest, ticket):
     return out
 
 
-def parse_tasks(lines, ticket):
-    tasks = []
+def check_dependencies(tasks, rests, later_part):
+    """A dependency that silently drops would run a dependent task in parallel."""
+    known = {t["id"] for t in tasks}
+    number = lambda tid: int(m.group(1)) if (m := re.search(r"T(\d+)$", tid)) else 0
+    # A later part numbers on from the earlier one, so a lower number is a finished task elsewhere.
+    first = min(map(number, known), default=0) if later_part else 0
+    for t, rest in zip(tasks, rests):
+        m = re.search(r"BLOCKED_BY:\s*(.+?)(?=\s+·\s|$)", rest)
+        if m and re.search(r"(?<![A-Za-z0-9_])T\d+\s*(?:-|–|—|\.\.)\s*(?:[A-Za-z0-9]+-)*T\d+", m.group(1)):
+            die(f"{t['id']}: BLOCKED_BY range is not supported, list each task id: {m.group(1).strip()}")
+        unknown = [d for d in t["blocked_by"] if d not in known and number(d) >= first]
+        if unknown:
+            die(f"{t['id']}: BLOCKED_BY names unknown task(s): {', '.join(unknown)}")
+
+
+def paths_overlap(a, b):
+    """Conservative: equal, folder containing file, glob folder, or bare name of the same file."""
+    def base(path):
+        parts = []
+        for part in path.split("/"):
+            if "*" in part or "?" in part:
+                break
+            parts.append(part)
+        return "/".join(parts)
+
+    x, y = base(a), base(b)
+    if not x or not y or x == y or x.startswith(y + "/") or y.startswith(x + "/"):
+        return True
+    return ("/" not in a or "/" not in b) and posixpath.basename(a) == posixpath.basename(b)
+
+
+def parse_tasks(lines, ticket, later_part=False):
+    tasks, rests = [], []
     for ln in lines:
         m = TASK.match(ln)
         if not m:
             continue
         rest = m["rest"]
         files = extract_files(rest)
+        rests.append(rest)
         tasks.append({
             "id": m["id"],
             "done": m["box"] != " ",
@@ -164,6 +196,7 @@ def parse_tasks(lines, ticket):
             "files": files,
             "blocked_by": extract_blocked_by(rest, ticket),
         })
+    check_dependencies(tasks, rests, later_part)
     return tasks
 
 
@@ -199,11 +232,13 @@ def build_waves(tasks):
             deps = [b for b in t["blocked_by"] if b in active_ids]
             if not all(b in placed for b in deps):
                 continue
-            t_files = set(t["files"])
-            if t_files & wave_files:
+            # A task that names no file may touch anything, so it runs alone.
+            if wave and (not t["files"] or not wave_files):
+                continue
+            if any(paths_overlap(a, b) for a in t["files"] for b in wave_files):
                 continue
             wave.append(t)
-            wave_files |= t_files
+            wave_files |= set(t["files"])
         if not wave:
             stuck = ", ".join(t["id"] for t in remaining)
             die(f"dependency cycle detected among tasks: {stuck}")
@@ -265,7 +300,7 @@ def main():
         die(f"{plan.name} has no `## Tasks` section")
 
     h = header(text)
-    tasks = parse_tasks(secs["Tasks"], h.get("Ticket", "none"))
+    tasks = parse_tasks(secs["Tasks"], h.get("Ticket", "none"), "Part" in h or "Follows" in h)
     if not tasks:
         die(f"{plan.name} has no task lines under `## Tasks`")
 

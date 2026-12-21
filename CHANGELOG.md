@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- `smart-orchestration`: the wave planner now serializes folder/file, glob and bare-name overlaps and tasks
+  that name no file, and exits 2 on an unknown or ranged `BLOCKED_BY`. `shell` and `tmux` workers that are
+  busy report `working`; `tmux` reports `blocked` on a recognised dialog and refuses to type into it. Headless
+  follow-ups carry the brief. Patches apply from the repository root.
+
 ## 1.5.0 (2026-12-21)
 
 - `smart-orchestration`, `smart-implement`, `smart-plan` (`SMARTPLAN-FEAT-ORCH-001`): new standalone
