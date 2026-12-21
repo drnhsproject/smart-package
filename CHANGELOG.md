@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 1.5.0 (2026-12-21)
+
+- `smart-orchestration`, `smart-implement`, `smart-plan` (`SMARTPLAN-FEAT-ORCH-001`): new standalone
+  `smart-orchestration` skill for wave-based parallel execution across isolated git worktrees with zero-token
+  polling (`skills/smart-orchestration/scripts/backend.sh` supporting `hc`, `herdr`, `tmux`, and `shell`
+  backends with config fallback to `mandor-agent`, plus `watch.sh` and `plan-waves.py` deterministic DAG and
+  file-overlap planner with automatic `SERIAL_ONLY` fallback). Added dual entry via `/smart-orchestration`
+  and `/smart-implement --parallel`, backward-compatible optional `Track: frontend|backend|qa|shared`
+  validation in `skills/smart-plan/scripts/check-plan.py`, and regression tests in
+  `evals/test-orchestration-backend.py`, `evals/test-plan-waves.py`, `evals/test-check-plan.py`, and
+  `evals/triggers-smart-orchestration.json`.
+
 ## 1.4.0 (2026-12-17)
 
 - `smart-qa`, `smart-guard` (`SMARTPLAN-FEAT-QA-001`): evaluate implemented code per named rule ID (`BC-###`,
