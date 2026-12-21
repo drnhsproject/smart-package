@@ -221,6 +221,47 @@ def test_errors_exit_2():
         check("cycle exits 2", rc == 2 and "cycle" in err.lower(), f"rc={rc} err={err}")
 
 
+def test_ticketed_short_blocked_by():
+    with tempfile.TemporaryDirectory() as d:
+        tasks = (
+            "- [ ] ABC-1-T1 contract — `a.py` · Accept: ok · Verify: `echo ok`\n"
+            "- [ ] ABC-1-T2 impl — `b.py` · Accept: ok · Verify: `echo ok` · BLOCKED_BY: T1\n"
+        )
+        p = write(d, "short-dep.md", make_plan(tasks, ticket="ABC-1"))
+        rc, out, err = run(p, "--json")
+        check("ticketed short BLOCKED_BY exits 0", rc == 0, err)
+        data = json.loads(out)
+        check(
+            "ticketed short BLOCKED_BY serializes into 2 waves",
+            data["mode"] == "SERIAL_ONLY" and len(data["waves"]) == 2
+            and [t["id"] for t in data["waves"][0]] == ["ABC-1-T1"]
+            and [t["id"] for t in data["waves"][1]] == ["ABC-1-T2"]
+            and data["waves"][1][0]["blocked_by"] == ["ABC-1-T1"],
+            f"got={data}",
+        )
+
+        indep = (
+            "- [ ] ABC-1-T1 first — `a.py` · Accept: ok · Verify: `echo ok`\n"
+            "- [ ] ABC-1-T2 second — `b.py` · Accept: ok · Verify: `echo ok`\n"
+        )
+        p2 = write(d, "indep.md", make_plan(indep, ticket="ABC-1"))
+        rc, out, err = run(p2, "--json")
+        data2 = json.loads(out)
+        check("independent ticketed tasks stay PARALLEL", rc == 0 and data2["mode"] == "PARALLEL", f"got={data2}")
+
+        foreign = (
+            "- [ ] ABC-1-T1 first — `a.py` · Accept: ok · Verify: `echo ok` · BLOCKED_BY: OTHER-T1, PART1\n"
+        )
+        p3 = write(d, "foreign-dep.md", make_plan(foreign, ticket="ABC-1"))
+        rc, out, err = run(p3, "--json")
+        data3 = json.loads(out) if rc == 0 and out.strip() else {}
+        check(
+            "foreign/compound BLOCKED_BY tokens are ignored (no false self-cycle)",
+            rc == 0 and data3.get("waves", [[{}]])[0][0].get("blocked_by") == [],
+            f"rc={rc} out={out!r} err={err!r}",
+        )
+
+
 def main():
     test_parallel_independent_tasks()
     test_blocked_by_waves()
@@ -231,6 +272,7 @@ def main():
     test_task_filter()
     test_json_structure()
     test_errors_exit_2()
+    test_ticketed_short_blocked_by()
     if FAILS:
         print("\n".join(FAILS))
         print(f"{len(FAILS)} failure(s)")

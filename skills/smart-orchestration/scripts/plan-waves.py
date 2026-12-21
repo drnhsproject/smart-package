@@ -59,8 +59,8 @@ def header(text):
 
 def dep_pattern(ticket):
     if ticket and ticket.lower() != "none":
-        return re.compile(rf"(?:{re.escape(ticket)}-)?T\d+")
-    return re.compile(r"T\d+")
+        return re.compile(rf"(?<![A-Za-z0-9_-])(?:{re.escape(ticket)}-)?T\d+(?![A-Za-z0-9_-])")
+    return re.compile(r"(?<![A-Za-z0-9_-])T\d+(?![A-Za-z0-9_-])")
 
 
 def normalize_file(raw):
@@ -138,8 +138,11 @@ def extract_blocked_by(rest, ticket):
     m = re.search(r"BLOCKED_BY:\s*(.+?)(?=\s+·\s|$)", rest)
     if not m:
         return []
+    has_ticket = bool(ticket) and ticket.lower() != "none"
     out, seen = [], set()
     for dep in dep_pattern(ticket).findall(m.group(1)):
+        if has_ticket and re.fullmatch(r"T\d+", dep):
+            dep = f"{ticket}-{dep}"
         if dep not in seen:
             seen.add(dep)
             out.append(dep)

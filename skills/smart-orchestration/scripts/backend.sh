@@ -9,6 +9,13 @@ STATE_DIR="${DELEGATE_STATE_DIR:-${HOME}/.local/state/smart-orchestration}"
 
 die() { echo "backend error: $*" >&2; exit 1; }
 
+validate_name() {
+  local name=${1:-}
+  case "$name" in
+    ""|"."|*..*|*/*|*[!A-Za-z0-9._-]*) die "invalid worker name '$name'" ;;
+  esac
+}
+
 resolve_config_path() {
   if [ -n "${DELEGATE_CONFIG:-}" ]; then
     echo "$DELEGATE_CONFIG"
@@ -261,7 +268,9 @@ tmux_close() {
 }
 
 shell_wt() {
-  local name=${1:?worker name} f="$STATE_DIR/${1}.wt"
+  local name=${1:?worker name} f
+  validate_name "$name"
+  f="$STATE_DIR/${name}.wt"
   [ -f "$f" ] || return 1
   cat "$f"
 }
@@ -272,6 +281,7 @@ shell_self_id() {
 
 shell_start() {
   local name=${1:?worker name} cwd=${2:?worktree path} kind=${3:?worker kind}
+  validate_name "$name"
   shift 3
   if [ "${1:-}" = "--" ]; then shift; fi
   local arg
@@ -345,6 +355,7 @@ shell_keys() {
 
 shell_close() {
   local name=${1:?worker name} wt pid
+  validate_name "$name"
   wt=$(shell_wt "$name" 2>/dev/null || true)
   if [ -n "$wt" ] && [ -f "$wt/.delegate/worker.pid" ]; then
     pid=$(cat "$wt/.delegate/worker.pid" 2>/dev/null || true)

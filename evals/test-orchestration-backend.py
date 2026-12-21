@@ -157,6 +157,62 @@ def test_shell_lifecycle_without_mapfile():
         run_backend(["close", "w2"], home, extra_env=env)
 
 
+def test_invalid_worker_name_rejected():
+    with tempfile.TemporaryDirectory() as home:
+        home_p = Path(home)
+        wt = home_p / "wt"
+        wt.mkdir()
+        state_dir = home_p / "state"
+        env = {"DELEGATE_BACKEND": "shell", "DELEGATE_STATE_DIR": str(state_dir)}
+
+        for bad in ("../escaped", "a/b", "..", ".", "bad name", "ok\n;evil"):
+            rc, out = run_backend(["start", bad, str(wt), "echo"], home, extra_env=env)
+            check(f"shell start rejects invalid name {bad!r}", rc != 0, f"rc={rc} out={out!r}")
+        check("traversal target outside state dir not created", not (home_p / "escaped.wt").exists())
+
+        rc, out = run_backend(["close", "../escaped"], home, extra_env=env)
+        check("shell close rejects traversal name", rc != 0, f"rc={rc} out={out!r}")
+
+        rc, out = run_backend(["start", "orch-t1", str(wt), "echo"], home, extra_env=env)
+        check("legitimate worker name orch-t1 accepted", rc == 0 and out == "orch-t1", f"rc={rc} out={out!r}")
+        run_backend(["close", "orch-t1"], home, extra_env=env)
+
+
+def test_watch_timeout_on_growing_report():
+    with tempfile.TemporaryDirectory() as td:
+        rep = Path(td) / "report.md"
+        rep.write_text("a")
+        proc = subprocess.Popen(
+            ["/bin/bash", str(WATCH_SH), "dummy", str(rep), "60", "2", "1"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _ in range(5):
+            if proc.poll() is not None:
+                break
+            time.sleep(0.6)
+            with open(rep, "a") as f:
+                f.write("x")
+        if proc.poll() is None:
+            proc.terminate()
+            out, _ = proc.communicate(timeout=2)
+            check("watch.sh times out on growing report", False, f"still running past max=2s, out={out!r}")
+        else:
+            out, err = proc.communicate(timeout=2)
+            check("watch.sh exits TIMEOUT on growing report", proc.returncode == 0 and out.strip() == "TIMEOUT", f"rc={proc.returncode} out={out!r} err={err!r}")
+
+        rep2 = Path(td) / "stable.md"
+        rep2.write_text("READY\n")
+        p2 = subprocess.run(
+            ["/bin/bash", str(WATCH_SH), "dummy", str(rep2), "60", "5", "1"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        check("watch.sh exits REPORT on stable report", p2.returncode == 0 and p2.stdout.strip() == "REPORT", f"rc={p2.returncode} out={p2.stdout!r}")
+
+
 def main():
     test_scripts_exist()
     test_config_primary()
@@ -165,6 +221,8 @@ def main():
     test_env_override()
     test_tmux_default_session()
     test_shell_lifecycle_without_mapfile()
+    test_invalid_worker_name_rejected()
+    test_watch_timeout_on_growing_report()
     if FAILS:
         print("\n".join(FAILS))
         print(f"{len(FAILS)} failure(s)")

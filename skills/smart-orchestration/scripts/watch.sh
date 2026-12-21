@@ -16,6 +16,7 @@ finish() { echo "$1"; exit 0; }
 
 while :; do
   now=$(date +%s)
+  [ $((now - start)) -ge "$max" ] && finish TIMEOUT
   if [ -s "$report" ]; then
     # Unchanged over one poll, so a half-written report is not read.
     new_size=$(wc -c <"$report")
@@ -46,6 +47,5 @@ while :; do
     idle_since='' blocked_since=''
     [ "$misses" -ge 3 ] && finish GONE
   fi
-  [ $((now - start)) -ge "$max" ] && finish TIMEOUT
   sleep "$poll"
 done
