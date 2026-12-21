@@ -12,7 +12,7 @@
 | Verifikasi | Sebelum fix 16 assertion baru gagal (9 planner, 7 backend, termasuk `ANSWERED` pada dialog tiruan); sesudahnya kedua test lulus, 26 plan di `.agents/plans` tidak ada yang ditolak, eval lain lulus (`test-pr-tools.py` tidak diulang). Di `tmux` 3.6 dengan CLI asli: trust dialog `claude` dan `agy` terbaca `blocked` dan prompt ditolak (`agent_blocked`); `opencode` 2.5.1 di folder baru tanpa dialog, `idle`. **PENDING verifikasi**: dialog izin perintah di tengah kerja; pengenalan dialog bersifat heuristik. |
 | Pelajaran | Versi pertama validasi dependensi menolak 4 plan multi-part yang sah. Uji validator baru terhadap semua plan asli, bukan hanya fixture. |
 | Log Keyword | SMARTPLAN-FEAT-ORCH-001, `plan-waves.py`, `BLOCKED_BY`, `STUCK`, `agent_blocked`, `git apply` |
-| Deploy | Belum dirilis. |
+| Deploy | PR #3; dirilis di `v1.5.1` (2026-12-21). |
 
 ### Fix #12 — scope-trace menyalin berkas kredensial ke temp tanpa izin ketat (E004) dan smart-pr mencetak URL remote (W007)
 
