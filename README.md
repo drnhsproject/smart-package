@@ -7,6 +7,9 @@ A set of Agent Skills for one loop: plan, build, test, repair.
   grounded in `file:line` evidence, saved as a Markdown file in your project.
 - **`smart-implement`** executes a saved plan task by task, proves each task, and keeps
   the plan file true (ticked tasks, a dated log, the status).
+- **`smart-orchestration`** runs independent tasks of a saved plan in parallel waves using
+  isolated git worktrees and coding-agent workers, falling back to serial execution when tasks
+  depend on each other or touch overlapping files.
 
 - **`smart-qa`** tries to break what was built and writes an evidence-backed report.
 - **`smart-fix`** repairs the findings of that report, one at a time, with a regression test each.
@@ -249,6 +252,7 @@ without editing the guide. It names the command and never runs it. Optional: ins
 /smart-implement .agents/plans/2026/11/16/<plan>.md   execute that plan file
 /smart-implement                                      the plan just delivered, or the only open one
 /smart-implement <plan> --task=T3                     one task (and what it depends on)
+/smart-implement <plan> --parallel                    run independent tasks in parallel waves via smart-orchestration
 ```
 
 Flow: Locate → Check → Approve → Execute → Scope trace → Review → Close → Stop.
@@ -280,6 +284,32 @@ Flow: Locate → Check → Approve → Execute → Scope trace → Review → Cl
 - **Four fatal stops** (secrets or destructive scope, critical review finding, red gate,
   unmapped scope), and **resumable** from the plan file in a new session.
 - **No surprises.** No push, deploy, or destructive command; no commit without your say-so.
+
+## smart-orchestration
+
+```
+/smart-orchestration ABC-123                          orchestrate the open plan of that ticket in waves
+/smart-orchestration .agents/plans/.../<plan>.md      orchestrate that plan file in parallel waves
+/smart-orchestration                                  orchestrate the latest open plan
+/smart-orchestration <plan> --dry-run                 plan waves only, change nothing
+```
+
+Flow: Check → Propose → Approve → Dispatch → Stop → Collect → Integrate → QA.
+
+- **Dual entry.** Invoke directly (`/smart-orchestration <plan>`) or from `smart-implement`
+  (`/smart-implement <plan> --parallel`). `smart-implement` keeps Steps 1–3 and 5–8 (checks,
+  scope trace, independent review, closeout, plan ticks); `smart-orchestration` replaces only Step 4.
+- **Deterministic waves & `SERIAL_ONLY` fallback.** `scripts/plan-waves.py` parses `BLOCKED_BY`,
+  file paths, and optional `Track:` (`frontend`, `backend`, `qa`, `shared`) to group non-overlapping
+  tasks into waves. When tasks cannot run safely in parallel (`SERIAL_ONLY`), it never forces
+  worktrees and falls back to normal serial execution.
+- **Track mapping.** Maps `frontend` UI tasks to `reka-rupa` (when installed) and scopes parallel
+  `qa` tasks to QA prep (test plans, fixtures, test skeletons), keeping `/smart-qa` as the
+  post-integration gate.
+- **Isolated & zero-token waiting.** Runs each worker (`agy`, `claude`, `pi`, `omp`, `opencode`)
+  across `herdr`, `hc`, `tmux`, or headless `shell` in its own git worktree with `watch.sh` polling
+  in the shell. Reads `~/.config/smart-orchestration/config.json` first and falls back to
+  `~/.config/mandor-agent/config.json`. Always asks before committing between dependent waves.
 
 ## smart-qa
 
@@ -453,6 +483,7 @@ installed; nothing starts before you answer.
 
 | Moment | What happens |
 |---|---|
+| `smart-implement` runs with `--parallel` (or `/smart-orchestration` is called directly) | `plan-waves.py` builds non-overlapping waves; `PARALLEL` delegates Step 4 to isolated workers, `SERIAL_ONLY` falls back to normal serial execution |
 | `smart-qa` ends in `PASS` or `PASS WITH FOLLOW-UPS` on a plan with no further part | offers `smart-retro`, and `smart-pr` (needs committed work; pushing and opening the request are separate steps) |
 | `smart-guide` sees clean QA on a feature branch with unpushed commits (or `PASS WITH FOLLOW-UPS` / uncommitted work) | names `/smart-pr` (or adds a note; never on `FAIL` or a protected branch) |
 | the limit of 2 fix rounds stops the loop | `smart-qa` and `smart-fix` offer `smart-retro` to save a handoff |
@@ -517,8 +548,8 @@ npx skills add drnhsproject/smart-package --skill smart-plan --skill smart-imple
 npx skills add drnhsproject/smart-package --skill smart-plan --skill smart-implement --skill smart-qa --skill smart-fix -g
 ```
 
-`smart-interview`, `smart-spec`, `smart-adr`, `smart-retro`, `smart-research`, `smart-guide`, `smart-guard` and `smart-pr` are optional: add `--skill smart-interview`, `--skill smart-spec`, `--skill smart-adr`, `--skill smart-retro`, `--skill smart-research`, `--skill smart-guide`, `--skill smart-guard` or `--skill smart-pr` to the command, or copy the folder the same way. `smart-spec`, `smart-adr`, `smart-guard` and `smart-pr` each carry their own copy of `ticket-tools.py`, identical to the one in `smart-plan`.
-Some skills carry helper scripts (for example `smart-plan/scripts/check-plan.py`, `smart-implement/scripts/scope-trace.py`, `smart-fix/scripts/scope-trace.py` (an identical copy, so `smart-fix` works installed alone), `smart-fix/scripts/fix-rounds.py` with an identical copy in `smart-qa`, `smart-qa/scripts/check-qa.py`, `smart-interview/scripts/interview.py`, `smart-guard/scripts/guard-check.py`, `smart-pr/scripts/pr-tools.py`); they need Python 3 (and `git` for the scope trace and `smart-pr`), and each skill falls back to doing the same by hand without it. When copying by hand, copy the whole folder, not only `SKILL.md`.
+`smart-orchestration`, `smart-interview`, `smart-spec`, `smart-adr`, `smart-retro`, `smart-research`, `smart-guide`, `smart-guard` and `smart-pr` are optional: add `--skill smart-orchestration`, `--skill smart-interview`, `--skill smart-spec`, `--skill smart-adr`, `--skill smart-retro`, `--skill smart-research`, `--skill smart-guide`, `--skill smart-guard` or `--skill smart-pr` to the command, or copy the folder the same way. `smart-spec`, `smart-adr`, `smart-guard` and `smart-pr` each carry their own copy of `ticket-tools.py`, identical to the one in `smart-plan`.
+Some skills carry helper scripts (for example `smart-plan/scripts/check-plan.py`, `smart-implement/scripts/scope-trace.py`, `smart-orchestration/scripts/plan-waves.py`, `smart-orchestration/scripts/backend.sh`, `smart-orchestration/scripts/watch.sh`, `smart-fix/scripts/scope-trace.py` (an identical copy, so `smart-fix` works installed alone), `smart-fix/scripts/fix-rounds.py` with an identical copy in `smart-qa`, `smart-qa/scripts/check-qa.py`, `smart-interview/scripts/interview.py`, `smart-guard/scripts/guard-check.py`, `smart-pr/scripts/pr-tools.py`); they need Python 3 (and `git` for the scope trace and `smart-pr`), and each skill falls back to doing the same by hand without it. When copying by hand, copy the whole folder, not only `SKILL.md`.
 
 Checked on 2026-11-16, with all four skills in the repository: `--list` found `smart-plan`,
 `smart-implement`, `smart-qa` and `smart-fix`, and `--skill <name> ... -a claude-code -y` into an empty

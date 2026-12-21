@@ -1,0 +1,22 @@
+[
+  {"trigger": true, "query": "/smart-orchestration .agents/plans/2026/12/18/2026-12-18-SMARTPLAN-FEAT-ORCH-001-smart-orchestration.md"},
+  {"trigger": true, "query": "/smart-orchestration SMARTPLAN-FEAT-ORCH-001"},
+  {"trigger": true, "query": "/smart-orchestration"},
+  {"trigger": true, "query": "/smart-orchestration .agents/plans/2026/12/18/plan.md --dry-run"},
+  {"trigger": true, "query": "/smart-implement .agents/plans/2026/12/18/plan.md --parallel"},
+  {"trigger": true, "query": "Run the independent frontend, backend, and QA tasks in this plan in parallel waves."},
+  {"trigger": true, "query": "Delegate the tasks of our saved plan to coding-agent workers in separate git worktrees."},
+  {"trigger": true, "query": "Orkestrasikan task frontend dan backend dari plan ini supaya jalan paralel tanpa saling tunggu."},
+  {"trigger": true, "query": "Jalankan plan ini secara paralel pakai worker terpisah untuk task yang tidak bentrok file."},
+  {"trigger": true, "query": "Parallelise the saved plan tasks and wait without spending coordinator tokens."},
+  {"trigger": false, "query": "/smart-plan add CSV export to the report page"},
+  {"trigger": false, "query": "/smart-implement .agents/plans/2026/12/18/plan.md"},
+  {"trigger": false, "query": "/smart-qa .agents/plans/2026/12/18/plan.md"},
+  {"trigger": false, "query": "/smart-spec add parallel wave support"},
+  {"trigger": false, "query": "/smart-guard .agents/plans/2026/12/18/plan.md"},
+  {"trigger": false, "query": "Build a login page and backend API right now without a plan."},
+  {"trigger": false, "query": "Split my tmux pane to the right and run npm run dev."},
+  {"trigger": false, "query": "Commit my changes and open a pull request."},
+  {"trigger": false, "query": "What should I do next?"},
+  {"trigger": false, "query": "Fix the bug in src/auth.ts where tokens expire early."}
+]

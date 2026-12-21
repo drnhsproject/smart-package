@@ -110,12 +110,35 @@ def test_rules_applied_ids():
         check("rules applied with ids passes", rc == 0, out)
 
 
+def test_track_field():
+    with tempfile.TemporaryDirectory() as d:
+        valid_tasks = (
+            task(1, "shared contract", " · Track: shared")
+            + task(2, "frontend slice", " · Track: frontend · BLOCKED_BY: T1")
+            + task(3, "backend slice", " · Track: backend · BLOCKED_BY: T1")
+            + task(4, "qa prep", " · Track: qa · BLOCKED_BY: T1")
+            + task(5, "mixed case", " · Track: Frontend · BLOCKED_BY: T1")
+        )
+        rc, out = run(write(d, "valid.md", plan(valid_tasks)), "--root", d)
+        check("valid Track values (and case-insensitive) pass", rc == 0, out)
+
+        rc, out = run(write(d, "no-track.md", plan(task(1, "plain task"))), "--root", d)
+        check("task without Track still passes", rc == 0, out)
+
+        rc, out = run(write(d, "bad.md", plan(task(1, "bad track", " · Track: mobile"))), "--root", d)
+        check("invalid Track mobile fails", rc == 1 and "Track" in out, out)
+
+        rc, out = run(write(d, "empty.md", plan(task(1, "empty track", " · Track: "))), "--root", d)
+        check("empty Track fails", rc == 1 and "Track" in out, out)
+
+
 def main():
     test_rules_applied_ids()
     test_analysis_detection()
     test_spec_trace()
     test_series_coverage()
     test_free_ticket_codes()
+    test_track_field()
     if FAILS:
         print("\n".join(FAILS))
         print(f"{len(FAILS)} failure(s)")
