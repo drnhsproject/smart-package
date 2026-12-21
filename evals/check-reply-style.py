@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 SKILLS = [
     "smart-plan/skills/smart-plan",
     "smart-plan/skills/smart-implement",
+    "smart-plan/skills/smart-orchestration",
     "smart-plan/skills/smart-qa",
     "smart-plan/skills/smart-fix",
     "smart-plan/skills/smart-interview",
