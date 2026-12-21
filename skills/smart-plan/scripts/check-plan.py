@@ -29,6 +29,7 @@ import sys
 from pathlib import Path
 
 STATUSES = {"DRAFT", "APPROVED", "IN PROGRESS", "DONE", "FINAL"}
+TRACKS = {"frontend", "backend", "qa", "shared"}
 SHORT = ["Context", "Findings", "Tasks", "Verification", "Execution log"]
 FULL = ["Context", "Findings", "Recommended approach", "Key decisions",
         "Affected layers & contract impact", "Tasks", "Reused code", "Rules applied",
@@ -159,6 +160,10 @@ def check_tasks(secs, h):
                 fail("tasks", f"{tid}: no `Test:` (a test that fails on the old code, or `Test: none — <reason>`)")
             elif re.match(r"none\b", tm.group(1), re.I) and not re.match(r"none\s+[—–-]+\s*[^\s—–-]", tm.group(1), re.I):
                 fail("tasks", f"{tid}: `Test: none` needs a reason (`Test: none — <reason>`)")
+        for tr in re.finditer(r"·\s*Track:(.*?)(?=\s*·|$)", r):
+            val = tr.group(1).strip()
+            if val.lower() not in TRACKS:
+                fail("tasks", f"{tid}: Track `{val}` is not one of {sorted(TRACKS)}")
     order = [t["id"] for t in tasks]
     for t in tasks:
         m = re.search(r"BLOCKED_BY:\s*(.+)$", t["rest"])

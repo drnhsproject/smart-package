@@ -306,6 +306,9 @@ Each answer becomes a line under `## Key decisions` (decision → rationale, `us
   extraction) comes first, as its own task. A change that touches many call sites at once (a renamed
   column, a retyped shared symbol) is sequenced as add-new, move the callers in batches, remove-old, so
   every task leaves the checks green. A slice that cannot be verified alone is cut again or merged.
+  When a plan has independent frontend, backend, and QA work that can run in parallel (for example with
+  `smart-orchestration`), put shared contracts or types in an early `Track: shared` task so downstream
+  `Track: frontend`, `Track: backend`, and `Track: qa` (QA prep/test skeletons) tasks run concurrently without file overlap.
 - Every task names its test in `Test:`: the test that fails on the old code and passes on the new
   (file or name, plus what it proves) and the seam it exercises. Prefer the highest practical seam
   (the public function, route, or screen a user or caller touches), and one seam per behaviour when
@@ -379,8 +382,8 @@ Follows: <optional prior plan> · Sibling: <optional parallel plan> · Part: <n 
 ## Key decisions    — decision → rationale (one line each)
 ## Affected layers & contract impact — layers touched; API/data contracts, or "none"
 ## Tasks            — `- [ ]` checklist grouped by layer/component (never pre-checked):
-                      `- [ ] <TICKET>-T<n> <what> — <file(s)> · Accept: <criterion> · Verify: <command the agent can run> · Test: <test file or name — what fails on the old code | none — reason> · Owner-verify: <check only the owner can do> · BLOCKED_BY: <TICKET>-T<m>`
-                      (with `Ticket: none`, ids are plain `T<n>`; `Test:` is required, `Owner-verify` is optional)
+                      `- [ ] <TICKET>-T<n> <what> — <file(s)> · Accept: <criterion> · Verify: <command the agent can run> · Test: <test file or name — what fails on the old code | none — reason> · Track: <frontend|backend|qa|shared> · Owner-verify: <check only the owner can do> · BLOCKED_BY: <TICKET>-T<m>`
+                      (with `Ticket: none`, ids are plain `T<n>`; `Test:` is required, `Track:` and `Owner-verify` are optional)
 ## Reused code      — existing functions/hooks/utils with paths
 ## Rules applied    — rule file + section; a rule with an ID: the line begins with the ID
 ## Risks & trade-offs — including the premortem line
