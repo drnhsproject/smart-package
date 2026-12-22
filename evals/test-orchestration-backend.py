@@ -49,6 +49,16 @@ def run_backend(args, home, extra_env=None, bash_bin="/bin/bash"):
     return p.returncode, (p.stdout + p.stderr).strip()
 
 
+def wait_for(get, ok, timeout=30):
+    """Poll until ok(get()); return the last value. Fixed sleeps fail on a busy machine."""
+    end = time.monotonic() + timeout
+    while True:
+        value = get()
+        if ok(value) or time.monotonic() > end:
+            return value
+        time.sleep(0.2)
+
+
 def write_config(home, rel_path, data):
     p = Path(home) / rel_path
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -135,12 +145,8 @@ def test_shell_lifecycle_without_mapfile():
         check("shell status reports running worker", rc == 0 and out == "working 1", f"rc={rc} out={out!r}")
 
         # Wait briefly for background worker to flush its initial line.
-        out = ""
-        for _ in range(20):
-            rc, out = run_backend(["read", "w1"], home, extra_env=env)
-            if "-p hello worker --flag val" in out:
-                break
-            time.sleep(0.1)
+        rc, out = wait_for(lambda: run_backend(["read", "w1"], home, extra_env=env),
+                           lambda r: "-p hello worker --flag val" in r[1])
         check("shell read captures worker log with args", rc == 0 and "-p hello worker --flag val" in out, f"rc={rc} out={out!r}")
 
         rc, out = run_backend(["close", "w1"], home, extra_env=env)
@@ -229,12 +235,7 @@ def test_shell_followup_keeps_brief():
         for text in ("Read .delegate/fix.md and do it.", "continue"):
             run_backend(["prompt", "w1", text], home, extra_env=env)
             want = f"Read .delegate/brief.md first; its rules still apply. Then: {text}"
-            log = ""
-            for _ in range(20):
-                log = (wt / ".delegate" / "worker.log").read_text()
-                if want in log:
-                    break
-                time.sleep(0.1)
+            log = wait_for((wt / ".delegate" / "worker.log").read_text, lambda s: want in s)
             check(f"headless follow-up {text!r} carries the brief", want in log, log)
 
 
@@ -259,7 +260,7 @@ def test_tmux_status_and_dialog():
             "DELEGATE_BACKEND": "tmux",
             "TMUX_TMPDIR": home,
             "DELEGATE_TMUX_IDLE": "3",
-            "DELEGATE_TMUX_SETTLE": "8",
+            "DELEGATE_TMUX_SETTLE": "30",
             # zsh would write .zsh_history into HOME while it is being removed.
             "SHELL": "/bin/sh",
             "HISTFILE": "/dev/null",
@@ -270,12 +271,12 @@ def test_tmux_status_and_dialog():
                 rc, out = run_backend(["start", name, home, f"{name}-agent"], home, extra_env=env)
                 check(f"tmux start {name}", rc == 0, out)
             time.sleep(5)
-            rc, out = run_backend(["status", "busy"], home, extra_env=env)
-            check("tmux busy worker is working", out.startswith("working "), out)
-            rc, out = run_backend(["status", "quiet"], home, extra_env=env)
-            check("tmux quiet worker is idle", out.startswith("idle "), out)
-            rc, out = run_backend(["status", "dialog"], home, extra_env=env)
-            check("tmux dialog is blocked", out.startswith("blocked "), out)
+            for name, state, label in (("busy", "working", "tmux busy worker is working"),
+                                       ("quiet", "idle", "tmux quiet worker is idle"),
+                                       ("dialog", "blocked", "tmux dialog is blocked")):
+                rc, out = wait_for(lambda: run_backend(["status", name], home, extra_env=env),
+                                   lambda r: r[1].startswith(state + " "))
+                check(label, out.startswith(state + " "), out)
             rc, out = run_backend(["prompt", "dialog", "hello"], home, extra_env=env)
             check("tmux prompt refuses a dialog", rc != 0 and "agent_blocked" in out, f"rc={rc} out={out!r}")
             time.sleep(0.5)

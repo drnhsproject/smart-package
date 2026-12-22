@@ -12,6 +12,7 @@
 | Verifikasi | Tes backend lulus 20/20 tanpa folder sisa baru (sebelumnya 4/8 gagal); exception tiruan tercatat sebagai 1 `FAIL` dan exit 1; 15 file `evals/test-*.py` lulus. |
 | Pelajaran | Crash di tes bukan bukti assertion lain lulus: cek apakah tes sesudahnya benar-benar jalan. Jangan sebut "masalah timing" sebelum melihat isi folder sisa. |
 | Log Keyword | `Errno 66`, `.zsh_history`, `test-orchestration-backend.py`, `read quickly` |
+| Lanjutan | Sesudah merge pertama, tes `tmux` masih gagal saat mesin sibuk (`quiet worker is idle: working 1`, `dialog is blocked: idle 1`), juga log `shell` yang hanya ditunggu 2 detik. Jeda tetap diganti `wait_for` (paling lama 30 detik). Dengan 16 proses `yes`: sebelum 6/6 gagal, sesudah 0/6. Push pertama tetap jalan walau tes gagal karena exit code tertutup `| tail`: jangan pipe perintah gate. |
 | Deploy | Hanya tes, tanpa rilis. |
 
 ### Fix #14 — `--parallel` diminta tapi smart-orchestration tak pernah dipanggil: balasan "1" dikerjakan langsung dari plan (✅ terverifikasi 2026-12-22)
