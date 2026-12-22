@@ -783,9 +783,9 @@ def test_many_fences_do_not_stall():
     n = 100_000
     for name, lines in (("paired fences", ["```"] * n), ("long openers", ["`````x"] * (n // 2) + ["```"] * (n // 2)),
                         ("unclosed openers", ["```x"] * n)):
-        start = time.monotonic()
+        start = time.process_time()
         mine.fenced(lines)
-        check(f"{name} are read quickly", time.monotonic() - start < 3, f"{time.monotonic() - start:.1f}s")
+        check(f"{name} are read quickly", time.process_time() - start < 3, f"{time.process_time() - start:.1f}s")
 
 
 def test_a_file_named_like_a_document_folder_is_no_error():
@@ -841,9 +841,9 @@ def test_qa1_edges_of_the_heading_reader():
              ("underlines in code and comments are text", "```\nTitle\n=====\n```\n<!--\nNote\n----\n-->\n## F\nx\n", ["f"]))
     for name, text, want in cases:
         check(name, mine.headings(text) == want, f"{mine.headings(text)}")
-    start = time.monotonic()
+    start = time.process_time()
     mine.outline("# a\n" + "## b\n" * 100_000 + "x\n" * 100_000 + "t\n=\n" * 50_000)
-    check("a long outline is read quickly", time.monotonic() - start < 3, f"{time.monotonic() - start:.1f}s")
+    check("a long outline is read quickly", time.process_time() - start < 3, f"{time.process_time() - start:.1f}s")
 
 
 # Part 2: the push step and the pull request step, against a local bare repository and a stand-in `gh`.

@@ -260,6 +260,9 @@ def test_tmux_status_and_dialog():
             "TMUX_TMPDIR": home,
             "DELEGATE_TMUX_IDLE": "3",
             "DELEGATE_TMUX_SETTLE": "8",
+            # zsh would write .zsh_history into HOME while it is being removed.
+            "SHELL": "/bin/sh",
+            "HISTFILE": "/dev/null",
             "PATH": f"{bin_dir}:{os.environ.get('PATH', '/usr/bin:/bin')}",
         }
         try:
@@ -285,17 +288,23 @@ def test_tmux_status_and_dialog():
 
 
 def main():
-    test_shell_followup_keeps_brief()
-    test_tmux_status_and_dialog()
-    test_scripts_exist()
-    test_config_primary()
-    test_config_fallback_to_mandor_agent()
-    test_config_precedence()
-    test_env_override()
-    test_tmux_default_session()
-    test_shell_lifecycle_without_mapfile()
-    test_invalid_worker_name_rejected()
-    test_watch_timeout_on_growing_report()
+    for test in (
+        test_shell_followup_keeps_brief,
+        test_tmux_status_and_dialog,
+        test_scripts_exist,
+        test_config_primary,
+        test_config_fallback_to_mandor_agent,
+        test_config_precedence,
+        test_env_override,
+        test_tmux_default_session,
+        test_shell_lifecycle_without_mapfile,
+        test_invalid_worker_name_rejected,
+        test_watch_timeout_on_growing_report,
+    ):
+        try:
+            test()
+        except Exception as exc:  # one crash must not skip the tests after it
+            check(f"{test.__name__} runs to the end", False, repr(exc))
     if FAILS:
         print("\n".join(FAILS))
         print(f"{len(FAILS)} failure(s)")
