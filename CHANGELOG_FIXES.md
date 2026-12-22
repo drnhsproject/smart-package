@@ -1,6 +1,6 @@
 # Catatan Perbaikan
 
-### Fix #14 — `--parallel` diminta tapi smart-orchestration tak pernah dipanggil: balasan "1" dikerjakan langsung dari plan (✅ terverifikasi 2026-12-22, belum dirilis)
+### Fix #14 — `--parallel` diminta tapi smart-orchestration tak pernah dipanggil: balasan "1" dikerjakan langsung dari plan (✅ terverifikasi 2026-12-22)
 
 | Kolom | Isi |
 |---|---|
@@ -12,7 +12,7 @@
 | Verifikasi | ✅ 2026-12-22, `agy` + Herdr, skill terpasang. Putaran 1 (folder non-git): skill termuat sebelum edit, fallback serial beralasan. Putaran 2 (`uji-orchestration`): balasan `1` → usulan wave → dua pane worker + dua worktree → integrasi, scope trace 5/5, review 0 temuan; `node --test` 14/14 (dijalankan ulang). 15 file `evals/test-*.py` lulus; `test-orchestration-backend.py` sempat gagal saat load 67, lulus 3/3 saat load 6. |
 | Pelajaran | Menu bernomor perlu menyebut skill yang dijalankan; baca transcript sebelum menyalahkan format plan (dugaan awal soal `BLOCKED_BY` bukan penyebab kasus ini). |
 | Log Keyword | `--parallel`, `SERIAL_ONLY`, `plan-waves.py`, skills-parallel-go |
-| Deploy | BELUM dirilis. |
+| Deploy | Dirilis di `v1.5.2` (2026-12-22). |
 
 ### Fix #13 — smart-orchestration menjalankan tugas berurutan secara paralel, menganggap worker sibuk `idle`, dan bisa menjawab trust dialog
 
