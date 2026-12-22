@@ -243,7 +243,8 @@ Next step:
 ```
 
 A reply of "1" is the user's own order: run `set-status ... APPROVED`, then run `smart-plan` with the Skill
-tool on the Spec path (an agent without a Skill tool prints the command instead). With `--no-save` there is
+tool on the Spec path (an agent without a Skill tool prints the command instead). A `--parallel` added to that reply or typed earlier
+(`1 --parallel`) goes on to `smart-plan` with the path; it does not start implementation. With `--no-save` there is
 no file, so "1" only prints that guidance and runs neither. "2", or any tweak, while the Spec is `DRAFT` is a
 revision of the same file (bump `Revision`, show what changed in 2-3 lines, offer the menu again); once the
 Spec is `APPROVED` or `DONE`, a change is a new Spec with `Follows:` (Step 6). Anything else starts nothing.

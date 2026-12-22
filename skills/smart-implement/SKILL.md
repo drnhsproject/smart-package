@@ -1,6 +1,6 @@
 ---
 name: smart-implement
-description: Executes a plan that smart-plan saved in the project (usually under .agents/plans/), task by task, proves every task, checks that nothing outside the plan was changed, has an independent reviewer look at non-trivial work, and keeps the plan file true (ticks, dated log, status). Use when the user says /smart-implement, or says "go", "implement", "proceed" right after a smart-plan plan, or names a ticket number or saved plan file and asks to carry it out. Not for ad-hoc coding requests that have no saved plan, and not for analyses (those get a plan first).
+description: Executes a plan that smart-plan saved in the project (usually under .agents/plans/), task by task, proves every task, checks that nothing outside the plan was changed, has an independent reviewer look at non-trivial work, and keeps the plan file true (ticks, dated log, status). Use when the user says /smart-implement, or says "go", "implement", "proceed", or "1" (also "1 --parallel") right after a smart-plan plan, or names a ticket number or saved plan file and asks to carry it out. Not for ad-hoc coding requests that have no saved plan, and not for analyses (those get a plan first).
 allowed-tools: Read Write Edit Glob Grep Bash Agent AskUserQuestion
 license: MIT
 ---
@@ -75,6 +75,9 @@ you resume from the plan file when the user says "continue".
 /smart-implement <plan> --reviewer-model=<tier>  model for the Step 6 reviewer: opus | sonnet | haiku | fable
 /smart-implement --help                show this list and stop
 ```
+
+A reply that runs this skill from a menu keeps its flags: `1 --parallel` or `go --parallel` is `--parallel`.
+Editing many files in one session is not `--parallel`: only the Step 4 hook below is.
 
 If the argument is `--help` or `-h`, reply with ONLY the usage block above, verbatim, and then this one line: `Model suggestions per step: README, "Which model for which step".` Nothing else: no summary of the steps, no other file read, nothing written, no step started.
 

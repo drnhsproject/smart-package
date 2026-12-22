@@ -1,7 +1,7 @@
 ---
 name: smart-plan
 description: Planning and analysis only, never edits code. Explores the real codebase with the smallest token spend, then delivers ONE recommended implementation plan (or one written analysis) grounded in file:line evidence, saved as a Markdown file. Use when the user says /smart-plan, asks for a plan before a non-trivial change ("make a plan", "plan this", "how should we approach"), or asks for a written, saved analysis ("write an analysis of"). Not for writing code, and not for quick questions about the code that can be answered directly in chat.
-allowed-tools: Read Write Glob Grep Bash AskUserQuestion
+allowed-tools: Read Write Glob Grep Bash AskUserQuestion Skill
 license: MIT
 ---
 
@@ -27,7 +27,8 @@ token spend that still gets it right.
   lint/typecheck/test commands when a baseline is needed for an analysis.
 - After the plan is delivered, STOP. Implementation is a separate step, done by the
   `smart-implement` skill, and only when the user explicitly orders it in a later message
-  ("go", "implement", "proceed", or "1" to the Step 8 menu). A question or a tweak request is
+  ("go", "implement", "proceed", or "1" to the Step 8 menu). That order means: load the
+  `smart-implement` skill first (Step 8), never edit straight from the plan. A question or a tweak request is
   NOT an order: revise the plan instead (Step 7, revisions).
 
 ## Invocation
@@ -37,6 +38,7 @@ token spend that still gets it right.
 /smart-plan <question> --analysis           analysis only (no implementation plan)
 /smart-plan <task> --no-save                chat only, write nothing
 /smart-plan <task> --quick                  skip the Step 3b interview (small, clear tasks)
+/smart-plan <task> --parallel               offer execution in parallel waves as the next step
 /smart-plan <task> --scope=<path>           restrict exploration to a path
 /smart-plan <task> --ticket=ABC-123         ticket number to put on the plan and its tasks
 /smart-plan --help                          show this list and stop
@@ -476,7 +478,17 @@ parts run in order and that `smart-implement` will recommend the next part when 
 make option 1 "Execute Part 1" only. Revising a part follows the same rules as a plan, plus the
 cross-part check of Step 5.
 
-A reply of "1" or "go" after this menu is the user's own go signal. "2", or any tweak request,
+**Parallel execution.** When `../smart-orchestration/scripts/plan-waves.py` exists and the plan was saved, run
+`python3 -I '<smart-orchestration folder>/scripts/plan-waves.py' '<saved plan>'` (read-only) before the menu. If it
+prints `PARALLEL`, the command in option 1 ends with `--parallel` and the summary names the Wave 1 task ids. If it
+prints `SERIAL_ONLY` and the user asked for `--parallel` (on this step or an earlier one in this conversation), say
+in one line why: a `BLOCKED_BY` chain, shared files, or a task that names no file.
+
+A reply of "1" or "go" after this menu is the user's own go signal. It runs the command shown in option 1, with any
+flag the user added to the reply (`1 --parallel`): load `smart-implement` with the Skill tool (an agent without a
+Skill tool reads `../smart-implement/SKILL.md` in full) with that plan and those flags, **before any edit**. Never
+implement from the plan directly: that skips the parallel dispatch, the scope trace and the independent review.
+If `smart-implement` is not installed, say so and stop. "2", or any tweak request,
 is a revision: edit the same plan file (bump `Revision`), show what changed in 2–3 lines, and
 offer the same menu again. Never start executing on anything else. Then stop and wait.
 
