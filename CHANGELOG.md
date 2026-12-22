@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `smart-plan`: replying "go" or "1" now loads `smart-implement` before any edit; a plan with a parallel wave is
+  offered with `--parallel`, and a `--parallel` request on a serial plan is answered with the reason.
+- `smart-spec` carries `--parallel` on to `smart-plan`; `smart-implement` accepts it on a "1" or "go" reply.
+
 ## 1.5.1 (2026-12-21)
 
 - `smart-orchestration`: the wave planner now serializes folder/file, glob and bare-name overlaps and tasks

@@ -1,5 +1,19 @@
 # Catatan Perbaikan
 
+### Fix #14 — `--parallel` diminta tapi smart-orchestration tak pernah dipanggil: balasan "1" dikerjakan langsung dari plan (✅ terverifikasi 2026-12-22, belum dirilis)
+
+| Kolom | Isi |
+|---|---|
+| Tanggal | 2026-12-22 |
+| File | `skills/smart-plan/SKILL.md`, `skills/smart-spec/SKILL.md`, `skills/smart-implement/SKILL.md` |
+| Masalah | Di `agy`, `1 --parallel` lalu `1` membuat agent mengedit sendiri; pane worker tak muncul. Pada `PORTFOLIO-FEAT-UI-001` planner menjawab `PARALLEL` (6 tugas frontend di Wave 1) tetapi `plan-waves.py`, `backend.sh`, dan `smart-implement` tak pernah dibuka. |
+| Akar | Step 8 `smart-plan` hanya menyebut "1"/"go" sebagai sinyal go, tidak mewajibkan memuat `smart-implement`; `--parallel` pada langkah spec/plan tidak dikenal; pemicu `smart-implement` tak menyebut "1". |
+| Fix | "1"/"go" wajib memuat `smart-implement` sebelum edit apa pun; `smart-plan` menjalankan planner dan menempelkan `--parallel` pada opsi 1, atau menyebut alasan bila serial; `smart-spec` meneruskan `--parallel`; deskripsi `smart-implement` memuat "1". |
+| Verifikasi | ✅ 2026-12-22, `agy` + Herdr, skill terpasang. Putaran 1 (folder non-git): skill termuat sebelum edit, fallback serial beralasan. Putaran 2 (`uji-orchestration`): balasan `1` → usulan wave → dua pane worker + dua worktree → integrasi, scope trace 5/5, review 0 temuan; `node --test` 14/14 (dijalankan ulang). 15 file `evals/test-*.py` lulus; `test-orchestration-backend.py` sempat gagal saat load 67, lulus 3/3 saat load 6. |
+| Pelajaran | Menu bernomor perlu menyebut skill yang dijalankan; baca transcript sebelum menyalahkan format plan (dugaan awal soal `BLOCKED_BY` bukan penyebab kasus ini). |
+| Log Keyword | `--parallel`, `SERIAL_ONLY`, `plan-waves.py`, skills-parallel-go |
+| Deploy | BELUM dirilis. |
+
 ### Fix #13 — smart-orchestration menjalankan tugas berurutan secara paralel, menganggap worker sibuk `idle`, dan bisa menjawab trust dialog
 
 | Kolom | Isi |
