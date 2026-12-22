@@ -1,5 +1,19 @@
 # Catatan Perbaikan
 
+### Fix #15 — Tes gagal acak: `Directory not empty` di tes backend, batas waktu meleset di tes pr-tools
+
+| Kolom | Isi |
+|---|---|
+| Tanggal | 2026-12-22 |
+| File | `evals/test-orchestration-backend.py`, `evals/test-pr-tools.py` |
+| Masalah | Tes backend crash `OSError: [Errno 66]` saat membersihkan `/tmp/tmp*`, gagal 4 dari 8 bahkan di load 2; crash itu juga membuat tes sesudahnya tidak dijalankan dan `FAIL` yang terkumpul tidak dicetak. `a long outline is read quickly` gagal 3.0s dan 5.3s saat mesin sibuk. |
+| Akar | `zsh` yang dijalankan `tmux` dengan `HOME` sementara menulis `.zsh_history` saat folder sedang dihapus; `main()` tanpa penangkap exception; batas 3 detik diukur dengan jam dinding. |
+| Fix | `SHELL=/bin/sh` dan `HISTFILE=/dev/null` untuk tes `tmux`; exception per tes dicatat `FAIL`; cek waktu memakai `time.process_time`. |
+| Verifikasi | Tes backend lulus 20/20 tanpa folder sisa baru (sebelumnya 4/8 gagal); exception tiruan tercatat sebagai 1 `FAIL` dan exit 1; 15 file `evals/test-*.py` lulus. |
+| Pelajaran | Crash di tes bukan bukti assertion lain lulus: cek apakah tes sesudahnya benar-benar jalan. Jangan sebut "masalah timing" sebelum melihat isi folder sisa. |
+| Log Keyword | `Errno 66`, `.zsh_history`, `test-orchestration-backend.py`, `read quickly` |
+| Deploy | Hanya tes, tanpa rilis. |
+
 ### Fix #14 — `--parallel` diminta tapi smart-orchestration tak pernah dipanggil: balasan "1" dikerjakan langsung dari plan (✅ terverifikasi 2026-12-22)
 
 | Kolom | Isi |
