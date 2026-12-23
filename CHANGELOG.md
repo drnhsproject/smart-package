@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `smart-implement`: comments in code that a task touches are removed, as the `kuy-init` rules say; a reason that
+  still matters moves into a name, a test or the pull request description. Untouched code is left as it is.
+
 ## 1.5.4 (2026-12-23)
 
 - `smart-implement`: new code gets no comment by default (only a why the code cannot show), a shortcut is noted in
