@@ -1,5 +1,19 @@
 # Catatan Perbaikan
 
+### Fix #16 — Aturan "tanpa komentar + nesting maksimal 2" bercelah: bisa melarang komentar wajib tool dan menyuruh merombak kode lama
+
+| Kolom | Isi |
+|---|---|
+| Tanggal | 2026-12-23 |
+| File | `skills/smart-implement/SKILL.md` (blok `code-craft`); di luar repo: `~/.agents/skills/kuy-init/assets/rules/02-coding-standards.md` |
+| Masalah | Teks aturan baru tidak mengecualikan komentar wajib tool atau lisensi, batas nesting tidak dibatasi ke kode baru, dan kalimat soal kode yang di-comment bisa dibaca dua arah. QA: FAIL, 3 temuan (2 MEDIUM, 1 LOW). |
+| Akar | Larangan ditulis mutlak; cakupan "kode baru" hanya ditempel di aturan komentar, padahal berlaku untuk semua aturan baru. |
+| Fix | Komentar wajib tool/lisensi diizinkan; batas 2 tingkat hanya untuk kode yang ditulis, kode lama cukup dilaporkan; kalimat menjadi "Do not add commented-out code." |
+| Verifikasi | Cek teks sementara 0/5 lalu 5/5; 15 file `evals/test-*.py` lulus; recheck QA PASS. Kepatuhan agent pada task coding nyata tidak diuji. |
+| Pelajaran | Saat menulis larangan di aturan agent, tulis sekaligus pengecualiannya dan cakupannya (kode baru atau lama). |
+| Log Keyword | `no-comment-nesting-rules`, `code-craft`, `02-coding-standards`, `nesting`, `eslint-disable` |
+| Deploy | Belum dirilis. `~/.agents/skills/smart-implement` masih teks lama sampai di-install ulang. `kuy-init` bukan repo git; backup di `~/.agents/backup-kuy-init-rules-2026-12-23`. |
+
 ### Fix #15 — Tes gagal acak: `Directory not empty` di tes backend, batas waktu meleset di tes pr-tools
 
 | Kolom | Isi |
