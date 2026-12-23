@@ -250,8 +250,9 @@ including every part the task needs. Project rules and neighbouring code win ove
   for it, name it as a `Found:` line. Names say the business meaning. The same logic twice: reuse the first copy.
 - A function or file that your edit makes hard to read in one pass is split inside the task if the task
   touches it; otherwise it is a `Found:` line, not a drive-by refactor.
-- Write no comment by default. The one exception is a why the code cannot show, in one line; existing comments
-  stay. No marker comments: a shortcut with a known limit goes in the task's log line as
+- Write no comment by default. The one exception is a why the code cannot show, in one line. In code you touch,
+  remove comments and commented-out code, after moving a reason that still matters into a name, a test or the
+  pull request description; leave untouched code as it is. No marker comments: a shortcut with a known limit goes in the task's log line as
   `shortcut: <the limit>, <when to upgrade>`. Comments a tool or licence requires (linter and type directives,
   build tags, headers, required doc comments) are allowed. Name what you chose not to build as a `Found:` line.
 <!-- code-craft:end -->
