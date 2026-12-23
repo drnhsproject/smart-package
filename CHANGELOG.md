@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.5.3 (2026-12-23)
+
+- Tests only, no skill changes: the backend tests no longer crash while removing their temporary folder, and wait
+  for worker state instead of fixed sleeps; time limits in the `smart-pr` tests measure CPU time.
+
 ## 1.5.2 (2026-12-22)
 
 - `smart-plan`: replying "go" or "1" now loads `smart-implement` before any edit; a plan with a parallel wave is
