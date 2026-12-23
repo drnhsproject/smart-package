@@ -1,5 +1,19 @@
 # Catatan Perbaikan
 
+### Fix #17 — `smart-implement` membiarkan komentar lama, padahal rules `kuy-init` menyuruh menghapus komentar di kode yang disentuh
+
+| Kolom | Isi |
+|---|---|
+| Tanggal | 2026-12-23 |
+| File | `skills/smart-implement/SKILL.md` (blok `code-craft`) |
+| Masalah | Uji di project baru: agent menghapus komentar lama sesuai rules `kuy-init` 0.5.0, berlawanan dengan teks "existing comments stay". |
+| Akar | Aturan dari Fix #16 disusun tanpa membaca rilis `kuy-init` terbaru; editan di salinan terpasang tertimpa saat install ulang. |
+| Fix | Komentar di kode yang disentuh dihapus, alasan yang masih penting dipindah ke nama, test, atau deskripsi PR; kode lain dibiarkan. |
+| Verifikasi | 15 file `evals/test-*.py` lulus. Perilaku agent dengan teks baru ini belum diuji (`PENDING verification`). |
+| Pelajaran | Jangan edit salinan skill terpasang: ubah repo sumbernya, dan cek rilis terbarunya dulu. |
+| Log Keyword | `code-craft`, `existing comments`, `kuy-init`, `uji-no-comment` |
+| Deploy | `v1.5.5` (2026-12-23); batas nesting di `kuy-init` `v0.6.0`. |
+
 ### Fix #16 — Aturan "tanpa komentar + nesting maksimal 2" bercelah: bisa melarang komentar wajib tool dan menyuruh merombak kode lama
 
 | Kolom | Isi |
