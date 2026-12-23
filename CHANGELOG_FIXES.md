@@ -12,7 +12,7 @@
 | Verifikasi | Cek teks sementara 0/5 lalu 5/5; 15 file `evals/test-*.py` lulus; recheck QA PASS. Kepatuhan agent pada task coding nyata tidak diuji. |
 | Pelajaran | Saat menulis larangan di aturan agent, tulis sekaligus pengecualiannya dan cakupannya (kode baru atau lama). |
 | Log Keyword | `no-comment-nesting-rules`, `code-craft`, `02-coding-standards`, `nesting`, `eslint-disable` |
-| Deploy | Belum dirilis. `~/.agents/skills/smart-implement` masih teks lama sampai di-install ulang. `kuy-init` bukan repo git; backup di `~/.agents/backup-kuy-init-rules-2026-12-23`. |
+| Deploy | Dirilis di `v1.5.4` (2026-12-23). `~/.agents/skills/smart-implement` masih teks lama sampai di-install ulang. `kuy-init` bukan repo git; backup di `~/.agents/backup-kuy-init-rules-2026-12-23`. |
 
 ### Fix #15 — Tes gagal acak: `Directory not empty` di tes backend, batas waktu meleset di tes pr-tools
 

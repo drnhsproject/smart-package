@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+## 1.5.4 (2026-12-23)
+
 - `smart-implement`: new code gets no comment by default (only a why the code cannot show), a shortcut is noted in
   the plan log instead of a code comment, and functions nest control blocks at most 2 levels.
+  The limit applies to code being written; comments a tool or licence requires stay allowed.
 
 ## 1.5.3 (2026-12-23)
 
