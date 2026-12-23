@@ -245,12 +245,15 @@ including every part the task needs. Project rules and neighbouring code win ove
 - Code you move or merge keeps its error handling and validation.
 - Never trim validation at a trust boundary, error handling that prevents data loss, security, or
   accessibility to make a diff shorter.
-- Flat beats nested: early returns and lookup tables over deep `if`/`else` chains. Names say the business
-  meaning. The same logic twice: reuse the first copy.
+- Flat beats nested: at most 2 levels of nested control blocks in a function, kept with early returns, lookup
+  tables or an extracted function. This limit applies to code you write; do not restructure deeper existing code
+  for it, name it as a `Found:` line. Names say the business meaning. The same logic twice: reuse the first copy.
 - A function or file that your edit makes hard to read in one pass is split inside the task if the task
   touches it; otherwise it is a `Found:` line, not a drive-by refactor.
-- Comment only the why the code cannot show, in one line. A shortcut with a known limit gets a comment:
-  `shortcut: <the limit>, <when to upgrade>`. Name what you chose not to build as a `Found:` line.
+- Write no comment by default. The one exception is a why the code cannot show, in one line; existing comments
+  stay. No marker comments: a shortcut with a known limit goes in the task's log line as
+  `shortcut: <the limit>, <when to upgrade>`. Comments a tool or licence requires (linter and type directives,
+  build tags, headers, required doc comments) are allowed. Name what you chose not to build as a `Found:` line.
 <!-- code-craft:end -->
 
 **Test first.** The task's `Test:` field names the test that proves the change. Write it before the

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `smart-implement`: new code gets no comment by default (only a why the code cannot show), a shortcut is noted in
+  the plan log instead of a code comment, and functions nest control blocks at most 2 levels.
+
 ## 1.5.3 (2026-12-23)
 
 - Tests only, no skill changes: the backend tests no longer crash while removing their temporary folder, and wait
